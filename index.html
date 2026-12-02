@@ -21,8 +21,9 @@
     </div>
     <div class="kpis" id="kpis">
       <div class="kpi" id="kpi-cuenta">
-        <span class="kpi-lab"><i class="dot dot-cuenta"></i>En tu cuenta</span>
+        <span class="kpi-lab"><i class="dot dot-cuenta"></i>Disponible</span>
         <span class="kpi-val num" data-num="cuenta">—</span>
+        <span class="kpi-sub" id="kpi-bolsillos" hidden></span>
         <span class="kpi-delta" aria-hidden="true"></span>
       </div>
       <div class="kpi" id="kpi-libre">
@@ -78,7 +79,8 @@
     <section class="card tip" id="tip" hidden>
       <h2>Así se usa</h2>
       <ol>
-        <li><b>Pagaste algo:</b> ve a <b>Pagos</b> y toca <b>«Pagué»</b>. Arriba baja lo que tienes <b>en tu cuenta</b>.</li>
+        <li><b>Pagaste algo:</b> ve a <b>Pagos</b> y toca <b>«Pagué»</b>. Arriba baja tu <b>disponible</b>.</li>
+        <li><b>Lo separaste en un bolsillo pero aún no lo pagas:</b> toca <b>«Bolsillo»</b>. Sale del disponible, y cuando lo pagues tocas «Pagué». Tus deudas solo bajan con «Pagué».</li>
         <li><b>Te llegó plata:</b> ve a <b>Entradas</b> y toca <b>«Me llegó»</b>. Sube lo que tienes en tu cuenta.</li>
         <li><b>Gastaste de tu libre:</b> anótalo en <b>Gastos</b>. Baja tu <b>libre para gastar</b>.</li>
         <li><b>Deudas y metas:</b> están en <b>Más</b>. Si un pago abona a una deuda, la deuda baja sola cuando lo marcas.</li>
@@ -118,11 +120,12 @@
     <section class="card">
       <h2>De dónde sale tu libre</h2>
       <dl class="receipt">
-        <div><dt><i class="dot dot-cuenta"></i><span class="op"></span>Tienes en la cuenta</dt><dd class="num" data-num="cuenta">—</dd></div>
+        <div><dt><i class="dot dot-cuenta"></i><span class="op"></span>Tienes disponible</dt><dd class="num" data-num="cuenta">—</dd></div>
         <div><dt><i class="dot dot-mama"></i><span class="op">+</span>Te va a llegar</dt><dd class="num" data-num="porRecibir">—</dd></div>
         <div><dt><i class="dot dot-tarjeta"></i><span class="op">−</span>Te falta pagar</dt><dd class="num" data-num="porPagar">—</dd></div>
         <div><dt><i class="dot dot-libre"></i><span class="op">=</span>Libre para gastar</dt><dd class="num" data-num="queda">—</dd></div>
       </dl>
+      <p class="help" id="recibo-bolsillos" hidden></p>
       <div class="row-btns">
         <button type="button" class="btn sec sm" data-go="pagos" id="go-pagos">Ver pagos</button>
         <button type="button" class="btn sec sm" data-go="entradas" id="go-entradas">Ver entradas</button>
@@ -131,7 +134,7 @@
 
     <section class="card">
       <h2>¿Cuadra con tu banco?</h2>
-      <p class="help">Escribe el saldo disponible que ves en tu app (sin contar bolsillos) y te digo si cuadra. Lo que pasaste a un bolsillo para pagar algo cuenta como pagado.</p>
+      <p class="help">Escribe el saldo disponible que ves en tu app (sin contar bolsillos) y te digo si cuadra con tu disponible.</p>
       <div class="inline-form">
         <input class="input" id="banco-valor" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="Ej. 899.449" aria-label="Saldo que ves en tu app">
         <button type="button" class="btn sm" id="banco-revisar">Revisar</button>
@@ -170,6 +173,12 @@
       <p class="help" id="pagos-progreso"></p>
       <p class="ok-line" id="pagos-todo" hidden>✓ Pagaste todo lo del mes. Lo que tienes ahora es tuyo.</p>
       <p class="help">Toca <b>«Pagué»</b> cuando hagas cada pago. Toca el nombre para cambiar el valor, decir a qué deuda o meta va, o quitarlo.</p>
+    </section>
+
+    <section class="card" id="g-bolsillo" hidden>
+      <div class="card-head"><h2>En bolsillos</h2><p class="sub" id="g-bolsillo-sub"></p></div>
+      <p class="help">Ya está apartado: no cuenta en tu disponible. Toca «Pagué» cuando salga del bolsillo.</p>
+      <ul class="list" id="l-bolsillo"></ul>
     </section>
 
     <section class="card" id="g-cuentas">
@@ -242,6 +251,11 @@
 
   <!-- ===================== GASTOS ===================== -->
   <section class="view" id="v-gastos" hidden>
+    <section class="card">
+      <p class="eyebrow">Te queda libre para gastar</p>
+      <p class="big num" data-num="queda">—</p>
+      <p class="help" id="gastos-ultimo" hidden></p>
+    </section>
     <section class="card">
       <h2>Anota un gasto de tu libre</h2>
       <div class="stack">

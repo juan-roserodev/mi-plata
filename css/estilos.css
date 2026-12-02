@@ -300,6 +300,11 @@ select.input { appearance: auto; }
 }
 .act:active { background: var(--ok-soft-2); }
 .act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.act.bolsa { background: rgba(143, 107, 209, .13); color: var(--c-mama); }
+.act.bolsa:active { background: rgba(143, 107, 209, .24); }
+@media (max-width: 400px) { .acts { flex-direction: column; align-items: stretch; } .acts .act { justify-content: center; } }
+.kpi-sub { display: block; font-size: .7rem; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .act.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line-strong); font-weight: 600; }
 .done .name, .done .val { color: var(--muted); }
 .done .val-inline { color: var(--muted); font-weight: 500; }
