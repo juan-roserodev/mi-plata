@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Organiza la plata del mes: pagos, entradas, gastos, deudas y metas de ahorro. Funciona sin internet y los datos se quedan en tu dispositivo.">
+  <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)">
+  <title>Mi plata</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="chrome">
+  <header class="top">
+    <div class="brand">
+      <h1>Mi plata</h1>
+      <p class="periodo" id="periodo"></p>
+    </div>
+    <div class="kpis" id="kpis">
+      <div class="kpi" id="kpi-cuenta">
+        <span class="kpi-lab"><i class="dot dot-cuenta"></i>En tu cuenta</span>
+        <span class="kpi-val num" data-num="cuenta">—</span>
+        <span class="kpi-delta" aria-hidden="true"></span>
+      </div>
+      <div class="kpi" id="kpi-libre">
+        <span class="kpi-lab"><i class="dot dot-libre"></i>Libre para gastar</span>
+        <span class="kpi-val num" data-num="queda">—</span>
+        <span class="kpi-delta" aria-hidden="true"></span>
+      </div>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones">
+    <button class="tab" role="tab" data-tab="inicio" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>
+      <span>Inicio</span>
+    </button>
+    <button class="tab" role="tab" data-tab="pagos" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+      <span>Pagos</span><b class="badge" id="badge-pagos" hidden></b>
+    </button>
+    <button class="tab" role="tab" data-tab="entradas" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 16.5V20h16v-3.5"/></svg>
+      <span>Entradas</span><b class="badge" id="badge-entradas" hidden></b>
+    </button>
+    <button class="tab" role="tab" data-tab="gastos" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+      <span>Gastos</span>
+    </button>
+    <button class="tab" role="tab" data-tab="mas" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/></svg>
+      <span>Más</span>
+    </button>
+  </nav>
+</div>
+
+<main class="views">
+  <p class="banner" id="banner-storage" hidden>Este navegador no está dejando guardar. Lo que marques se pierde al cerrarlo. Ábrela con Chrome (no en modo incógnito).</p>
+
+  <!-- ===================== BIENVENIDA ===================== -->
+  <section class="view" id="v-bienvenida" hidden>
+    <section class="card welcome">
+      <p class="eyebrow">Bienvenido</p>
+      <h2 class="welcome-title">Tu plata del mes, clara y en un solo lugar</h2>
+      <p class="help">Anota lo que te entra, marca lo que pagas y mira cuánto te queda libre. Todo se guarda solo en este dispositivo: nadie más lo ve.</p>
+      <label class="btn" for="bienvenida-archivo">Cargar mis datos</label>
+      <input type="file" id="bienvenida-archivo" accept=".json,application/json" hidden>
+      <p class="help">Si tienes un respaldo de Mi plata (un archivo .json), cárgalo aquí y queda todo como lo tenías.</p>
+      <p class="msg-err" id="bienvenida-err" hidden>Ese archivo no es un respaldo de Mi plata.</p>
+      <button type="button" class="btn sec" id="bienvenida-cero">Empezar desde cero</button>
+    </section>
+  </section>
+
+  <!-- ===================== INICIO ===================== -->
+  <section class="view" id="v-inicio" hidden>
+    <section class="card tip" id="tip" hidden>
+      <h2>Así se usa</h2>
+      <ol>
+        <li><b>Pagaste algo:</b> ve a <b>Pagos</b> y toca <b>«Pagué»</b>. Arriba baja lo que tienes <b>en tu cuenta</b>.</li>
+        <li><b>Te llegó plata:</b> ve a <b>Entradas</b> y toca <b>«Me llegó»</b>. Sube lo que tienes en tu cuenta.</li>
+        <li><b>Gastaste de tu libre:</b> anótalo en <b>Gastos</b>. Baja tu <b>libre para gastar</b>.</li>
+        <li><b>Deudas y metas:</b> están en <b>Más</b>. Si un pago abona a una deuda, la deuda baja sola cuando lo marcas.</li>
+      </ol>
+      <p class="help">Tu libre ya tiene descontadas todas tus cuentas del mes; por eso no cambia cuando pagas una de ellas. Solo baja cuando anotas un gasto.</p>
+      <button type="button" class="btn" id="tip-ok">Entendido</button>
+    </section>
+
+    <section class="card tip" id="instalar-card" hidden>
+      <h2>Tenla como app</h2>
+      <p class="help">Instala Mi plata en este dispositivo: se abre en pantalla completa, con su ícono, y funciona sin internet.</p>
+      <div class="row-btns">
+        <button type="button" class="btn sm" id="instalar-card-si">Instalar</button>
+        <button type="button" class="btn sec sm" id="instalar-card-no">Ahora no</button>
+      </div>
+    </section>
+
+    <section class="card aviso-mes" id="aviso-mes" hidden>
+      <p class="aviso-txt" id="aviso-mes-txt"></p>
+      <button type="button" class="btn" data-go="mesnuevo">Empezar mes nuevo</button>
+    </section>
+
+    <section class="card" id="libre-card">
+      <p class="eyebrow">Te queda libre para gastar</p>
+      <p class="big num" data-num="queda">—</p>
+      <p class="help neg" id="libre-pasado" hidden>Ya gastaste más de tu libre del mes.</p>
+      <div class="meter" id="libre-meter"><span></span></div>
+      <dl class="mini">
+        <div><dt>Gastado</dt><dd data-num="gastado">—</dd></div>
+        <div><dt>Libre del mes</dt><dd data-num="libre">—</dd></div>
+        <div><dt>Por semana</dt><dd data-num="semana">—</dd></div>
+      </dl>
+      <p class="help" id="dias-txt"></p>
+      <button type="button" class="btn" data-go="gastos">Anotar un gasto</button>
+    </section>
+
+    <section class="card">
+      <h2>De dónde sale tu libre</h2>
+      <dl class="receipt">
+        <div><dt><i class="dot dot-cuenta"></i><span class="op"></span>Tienes en la cuenta</dt><dd class="num" data-num="cuenta">—</dd></div>
+        <div><dt><i class="dot dot-mama"></i><span class="op">+</span>Te va a llegar</dt><dd class="num" data-num="porRecibir">—</dd></div>
+        <div><dt><i class="dot dot-tarjeta"></i><span class="op">−</span>Te falta pagar</dt><dd class="num" data-num="porPagar">—</dd></div>
+        <div><dt><i class="dot dot-libre"></i><span class="op">=</span>Libre para gastar</dt><dd class="num" data-num="queda">—</dd></div>
+      </dl>
+      <div class="row-btns">
+        <button type="button" class="btn sec sm" data-go="pagos" id="go-pagos">Ver pagos</button>
+        <button type="button" class="btn sec sm" data-go="entradas" id="go-entradas">Ver entradas</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>¿Cuadra con tu banco?</h2>
+      <p class="help">Escribe el saldo disponible que ves en tu app (sin contar bolsillos) y te digo si cuadra. Lo que pasaste a un bolsillo para pagar algo cuenta como pagado.</p>
+      <div class="inline-form">
+        <input class="input" id="banco-valor" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="Ej. 899.449" aria-label="Saldo que ves en tu app">
+        <button type="button" class="btn sm" id="banco-revisar">Revisar</button>
+      </div>
+      <p class="help" id="banco-res" hidden></p>
+    </section>
+
+    <section class="card" id="inicio-deudas">
+      <div class="card-head">
+        <h2>Tus deudas</h2>
+        <p class="sub" id="inicio-deudas-total"></p>
+      </div>
+      <div class="stack" id="inicio-deudas-lista"></div>
+      <button type="button" class="btn sec sm" data-go="deudas">Ver tus deudas</button>
+    </section>
+
+    <section class="card" id="inicio-metas">
+      <h2>Tus metas</h2>
+      <div class="stack" id="inicio-metas-lista"></div>
+      <button type="button" class="btn sec sm" data-go="metas">Ver tus metas</button>
+    </section>
+
+    <section class="card">
+      <h2>Lo que viene</h2>
+      <ol class="dates" id="inicio-fechas"></ol>
+      <button type="button" class="link-btn" data-go="fechas">Ver o agregar fechas</button>
+    </section>
+  </section>
+
+  <!-- ===================== PAGOS ===================== -->
+  <section class="view" id="v-pagos" hidden>
+    <section class="card">
+      <p class="eyebrow">Te falta pagar</p>
+      <p class="big num" data-num="porPagar">—</p>
+      <div class="meter m-cuenta" id="pagos-meter"><span></span></div>
+      <p class="help" id="pagos-progreso"></p>
+      <p class="ok-line" id="pagos-todo" hidden>✓ Pagaste todo lo del mes. Lo que tienes ahora es tuyo.</p>
+      <p class="help">Toca <b>«Pagué»</b> cuando hagas cada pago. Toca el nombre para cambiar el valor, decir a qué deuda o meta va, o quitarlo.</p>
+    </section>
+
+    <section class="card" id="g-cuentas">
+      <div class="card-head"><h2>Cuentas del mes</h2><p class="sub" id="g-cuentas-sub"></p></div>
+      <ul class="list" id="l-cuentas"></ul>
+      <p class="group-empty" id="g-cuentas-vacio" hidden>✓ Todo pagado</p>
+    </section>
+
+    <section class="card" id="g-deudas" hidden>
+      <div class="card-head"><h2>Abonos a deudas</h2><p class="sub" id="g-deudas-sub"></p></div>
+      <ul class="list" id="l-deudas"></ul>
+      <p class="group-empty" id="g-deudas-vacio" hidden>✓ Abonos hechos</p>
+    </section>
+
+    <section class="card" id="g-ahorro" hidden>
+      <div class="card-head"><h2>Ahorro</h2><p class="sub" id="g-ahorro-sub"></p></div>
+      <ul class="list" id="l-ahorro"></ul>
+      <p class="group-empty" id="g-ahorro-vacio" hidden>✓ Ahorro hecho</p>
+    </section>
+
+    <section class="card">
+      <button type="button" class="link-btn" id="add-pago-abrir">+ Agregar un pago</button>
+      <div class="add-form" id="add-pago" hidden>
+        <div class="two">
+          <label class="field"><span>¿Qué pagas?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="Ej. Regalo de Navidad"></label>
+          <label class="field"><span>Valor</span><input class="input" name="valor" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ej. 50.000"></label>
+        </div>
+        <label class="field"><span>¿A dónde va?</span><select class="input" name="destino"></select></label>
+        <p class="msg-err" hidden>Escribe qué es y un valor mayor que cero.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+
+    <details class="card" id="pagos-hechos">
+      <summary id="pagos-hechos-sum">Ya pagaste</summary>
+      <ul class="list" id="l-pagos-hechos"></ul>
+    </details>
+  </section>
+
+  <!-- ===================== ENTRADAS ===================== -->
+  <section class="view" id="v-entradas" hidden>
+    <section class="card">
+      <p class="eyebrow">Te falta recibir</p>
+      <p class="big num" data-num="porRecibir">—</p>
+      <div class="meter" id="entradas-meter"><span></span></div>
+      <p class="help" id="entradas-progreso"></p>
+      <p class="help">Toca <b>«Me llegó»</b> cuando tengas la plata en la mano. Si te llegó otro valor, toca el nombre para corregirlo.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Por recibir</h2><p class="sub" id="entradas-sub"></p></div>
+      <ul class="list" id="l-entradas"></ul>
+      <p class="group-empty" id="entradas-vacio" hidden>✓ Ya te llegó todo</p>
+      <button type="button" class="link-btn" id="add-entrada-abrir">+ Agregar una entrada</button>
+      <div class="add-form" id="add-entrada" hidden>
+        <div class="two">
+          <label class="field"><span>¿Qué te llega?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" enterkeyhint="next" placeholder="Ej. Turno extra"></label>
+          <label class="field"><span>Valor</span><input class="input" name="valor" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Ej. 80.000"></label>
+        </div>
+        <p class="msg-err" hidden>Escribe qué es y un valor mayor que cero.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+
+    <details class="card" id="entradas-hechas">
+      <summary id="entradas-hechas-sum">Ya te llegó</summary>
+      <ul class="list" id="l-entradas-hechas"></ul>
+    </details>
+  </section>
+
+  <!-- ===================== GASTOS ===================== -->
+  <section class="view" id="v-gastos" hidden>
+    <section class="card">
+      <h2>Anota un gasto de tu libre</h2>
+      <div class="stack">
+        <label class="field" for="gasto-valor"><span>¿Cuánto?</span>
+          <input class="input big-input" id="gasto-valor" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="$ 0">
+        </label>
+        <fieldset class="chips" id="gasto-cats">
+          <legend>¿En qué?</legend>
+        </fieldset>
+        <label class="field" for="gasto-nota"><span>Nota (opcional)</span>
+          <input class="input" id="gasto-nota" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Ej. almuerzo">
+        </label>
+        <p class="msg-err" id="gasto-invalido" hidden>Escribe un valor mayor que cero.</p>
+        <button type="button" class="btn" id="gasto-guardar">Anotar gasto</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Lo que llevas gastado</h2>
+        <p class="sub"><b class="num" data-num="gastado">—</b> de <span class="num" data-num="libre">—</span></p>
+      </div>
+      <div class="meter" id="gastos-meter"><span></span></div>
+      <p class="help" id="gastos-semana"></p>
+      <p class="help" id="gastos-vacio" hidden>Todavía no has anotado gastos. Cuando gastes de tu libre, anótalo arriba y aquí verás en qué se te va la plata.</p>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <section class="card" id="gastos-lista-card" hidden>
+      <h2>Tus gastos</h2>
+      <ul class="list" id="l-gastos"></ul>
+    </section>
+  </section>
+
+  <!-- ===================== MÁS ===================== -->
+  <section class="view" id="v-mas" hidden>
+    <nav class="card menu" aria-label="Más opciones">
+      <button type="button" class="menu-row" data-go="deudas"><span class="menu-txt"><b>Deudas</b><span id="menu-deudas"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="metas"><span class="menu-txt"><b>Metas de ahorro</b><span id="menu-metas"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="mesnuevo"><span class="menu-txt"><b>Empezar mes nuevo</b><span id="menu-mesnuevo"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="historial"><span class="menu-txt"><b>Historial</b><span id="menu-historial"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="fijos"><span class="menu-txt"><b>Pagos fijos del mes</b><span id="menu-fijos"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="fechas"><span class="menu-txt"><b>Fechas importantes</b><span id="menu-fechas"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="instalar"><span class="menu-txt"><b>Instalar la app</b><span id="menu-instalar"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" data-go="datos"><span class="menu-txt"><b>Tus datos y respaldo</b><span id="menu-datos"></span></span><span class="chev" aria-hidden="true">›</span></button>
+      <button type="button" class="menu-row" id="menu-guia"><span class="menu-txt"><b>Cómo se usa</b><span>Ver la guía otra vez</span></span><span class="chev" aria-hidden="true">›</span></button>
+    </nav>
+  </section>
+
+  <!-- ===================== DEUDAS ===================== -->
+  <section class="view" id="v-deudas" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Deudas</h2></div>
+    <section class="card">
+      <p class="eyebrow">Debes en total</p>
+      <p class="big num" id="deudas-total">—</p>
+      <p class="help">Cuando tocas «Pagué» en un pago que abona a una deuda, la deuda baja sola. Si la deuda creció (una compra nueva, intereses), agrégalo aquí.</p>
+      <button type="button" class="link-btn" id="add-deuda-abrir">+ Agregar una deuda</button>
+      <div class="add-form" id="add-deuda" hidden>
+        <label class="field"><span>¿A quién o qué le debes?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" placeholder="Ej. Addi, cuota de la moto"></label>
+        <div class="two">
+          <label class="field"><span>¿Cuánto debes hoy?</span><input class="input" name="saldo" inputmode="numeric" autocomplete="off" placeholder="Ej. 291.000"></label>
+          <label class="field"><span>Cuota al mes (opcional)</span><input class="input" name="cuota" inputmode="numeric" autocomplete="off" placeholder="Ej. 97.000"></label>
+        </div>
+        <div class="two">
+          <label class="field"><span>Día de pago (opcional)</span><input class="input" name="dia" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="Ej. 5"></label>
+          <label class="field"><span>Interés mensual % (opcional)</span><input class="input" name="tasa" inputmode="decimal" autocomplete="off" placeholder="Ej. 2,1"></label>
+        </div>
+        <label class="field"><span>Nota (opcional)</span><input class="input" name="nota" maxlength="120" autocomplete="off"></label>
+        <p class="msg-err" hidden>Escribe el nombre y cuánto debes.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar deuda</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+    <div class="stack-lg" id="deudas-lista"></div>
+    <p class="help empty" id="deudas-vacio" hidden>No tienes deudas registradas. Agrega la primera con «+ Agregar una deuda».</p>
+    <details class="card" id="deudas-pagadas" hidden>
+      <summary id="deudas-pagadas-sum">Ya pagadas</summary>
+      <div class="stack-lg" id="deudas-pagadas-lista"></div>
+    </details>
+  </section>
+
+  <!-- ===================== METAS ===================== -->
+  <section class="view" id="v-metas" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Metas de ahorro</h2></div>
+    <section class="card">
+      <p class="help">Si en Pagos tienes un ahorro que va a una meta, la meta sube sola cuando lo marcas. También puedes sumar ahorro aquí directamente.</p>
+      <button type="button" class="link-btn" id="add-meta-abrir">+ Nueva meta</button>
+      <div class="add-form" id="add-meta" hidden>
+        <label class="field"><span>¿Para qué ahorras?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" placeholder="Ej. Fondo de emergencia"></label>
+        <div class="two">
+          <label class="field"><span>¿Cuánto quieres juntar?</span><input class="input" name="meta" inputmode="numeric" autocomplete="off" placeholder="Ej. 6.500.000"></label>
+          <label class="field"><span>¿Cuánto llevas?</span><input class="input" name="ahorrado" inputmode="numeric" autocomplete="off" placeholder="Ej. 500.000"></label>
+        </div>
+        <label class="field"><span>Nota (opcional)</span><input class="input" name="nota" maxlength="120" autocomplete="off"></label>
+        <p class="msg-err" hidden>Escribe el nombre y cuánto quieres juntar.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Crear meta</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+    <div class="stack-lg" id="metas-lista"></div>
+    <p class="help empty" id="metas-vacio" hidden>Todavía no tienes metas. Crea la primera con «+ Nueva meta».</p>
+  </section>
+
+  <!-- ===================== MES NUEVO ===================== -->
+  <section class="view" id="v-mesnuevo" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Empezar mes nuevo</h2></div>
+    <div class="stack-lg" id="mesnuevo-cuerpo"></div>
+  </section>
+
+  <!-- ===================== HISTORIAL ===================== -->
+  <section class="view" id="v-historial" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Historial</h2></div>
+    <section class="card" id="historial-comparar" hidden>
+      <h2>Lo que gastaste de tu libre, mes a mes</h2>
+      <div class="cats" id="historial-barras"></div>
+    </section>
+    <div class="stack-lg" id="historial-lista"></div>
+    <p class="help empty" id="historial-vacio" hidden>Aquí van a quedar tus meses anteriores. Cuando empieces un mes nuevo, el que termina se guarda aquí con todo lo que pagaste, recibiste y gastaste.</p>
+  </section>
+
+  <!-- ===================== PAGOS FIJOS ===================== -->
+  <section class="view" id="v-fijos" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Pagos fijos del mes</h2></div>
+    <section class="card">
+      <p class="help">Esto se carga solo cada vez que empiezas un mes nuevo. Cámbialo cuando algo cambie, por ejemplo tu salario o una suscripción. Lo que cambies aquí no toca el mes que llevas.</p>
+      <dl class="mini">
+        <div><dt>Entra</dt><dd class="num" id="fijos-entra">—</dd></div>
+        <div><dt>Sale</dt><dd class="num" id="fijos-sale">—</dd></div>
+        <div><dt>Te quedaría</dt><dd class="num" id="fijos-queda">—</dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Entradas fijas</h2>
+      <ul class="list" id="l-fijos-entra"></ul>
+      <p class="help" id="fijos-entra-vacio" hidden>No tienes entradas fijas.</p>
+      <button type="button" class="link-btn" id="add-fijo-entra-abrir">+ Agregar una entrada fija</button>
+      <div class="add-form" id="add-fijo-entra" hidden>
+        <div class="two">
+          <label class="field"><span>¿Qué te entra?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" placeholder="Ej. Salario"></label>
+          <label class="field"><span>Valor</span><input class="input" name="valor" inputmode="numeric" autocomplete="off" placeholder="Ej. 2.500.000"></label>
+        </div>
+        <p class="msg-err" hidden>Escribe qué es y un valor mayor que cero.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Pagos fijos</h2>
+      <ul class="list" id="l-fijos-sale"></ul>
+      <p class="help" id="fijos-sale-vacio" hidden>No tienes pagos fijos.</p>
+      <button type="button" class="link-btn" id="add-fijo-sale-abrir">+ Agregar un pago fijo</button>
+      <div class="add-form" id="add-fijo-sale" hidden>
+        <div class="two">
+          <label class="field"><span>¿Qué pagas?</span><input class="input" name="nombre" maxlength="40" autocomplete="off" placeholder="Ej. Internet"></label>
+          <label class="field"><span>Valor</span><input class="input" name="valor" inputmode="numeric" autocomplete="off" placeholder="Ej. 60.000"></label>
+        </div>
+        <label class="field"><span>¿A dónde va?</span><select class="input" name="destino"></select></label>
+        <p class="msg-err" hidden>Escribe qué es y un valor mayor que cero.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ===================== FECHAS ===================== -->
+  <section class="view" id="v-fechas" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Fechas importantes</h2></div>
+    <section class="card">
+      <button type="button" class="link-btn" id="add-fecha-abrir">+ Agregar una fecha</button>
+      <div class="add-form" id="add-fecha" hidden>
+        <div class="two">
+          <label class="field"><span>Fecha</span><input class="input" type="date" name="fecha"></label>
+          <label class="field"><span>Valor (opcional)</span><input class="input" name="valor" inputmode="numeric" autocomplete="off" placeholder="Ej. 508.300"></label>
+        </div>
+        <label class="field"><span>¿Qué pasa ese día?</span><input class="input" name="que" maxlength="80" autocomplete="off" placeholder="Ej. Pagar la seguridad social"></label>
+        <p class="msg-err" hidden>Escribe la fecha y qué pasa ese día.</p>
+        <div class="row-btns"><button type="button" class="btn sm" data-ok>Agregar</button><button type="button" class="btn sec sm" data-cancel>Cancelar</button></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Lo que viene</h2>
+      <ol class="dates" id="fechas-futuras"></ol>
+    </section>
+    <details class="card" id="fechas-pasadas" hidden>
+      <summary id="fechas-pasadas-sum">Ya pasaron</summary>
+      <ol class="dates" id="fechas-pasadas-lista"></ol>
+    </details>
+  </section>
+
+  <!-- ===================== INSTALAR ===================== -->
+  <section class="view" id="v-instalar" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Instalar la app</h2></div>
+    <section class="card">
+      <p class="ok-line" id="instalar-lista" hidden>✓ Ya la tienes instalada en este dispositivo.</p>
+      <button type="button" class="btn" id="instalar-btn" hidden>Instalar Mi plata</button>
+      <div id="instalar-pasos">
+        <h2>En el celular (Android, Chrome)</h2>
+        <ol class="pasos">
+          <li>Abre esta página en <b>Chrome</b>.</li>
+          <li>Toca <b>⋮</b> (arriba a la derecha).</li>
+          <li>Toca <b>«Instalar app»</b> o <b>«Agregar a la pantalla principal»</b>.</li>
+        </ol>
+        <h2>En el PC (Chrome o Edge)</h2>
+        <ol class="pasos">
+          <li>Toca el ícono de instalar que sale al final de la barra de direcciones, o <b>⋮ → Transmitir, guardar y compartir → Instalar página como app</b>.</li>
+        </ol>
+        <h2>En iPhone (Safari)</h2>
+        <ol class="pasos">
+          <li>Toca <b>Compartir</b> y luego <b>«Agregar a inicio»</b>.</li>
+        </ol>
+      </div>
+      <p class="help">Una vez instalada se abre como cualquier app, en pantalla completa y sin internet. Tus datos se guardan solo en ese dispositivo.</p>
+    </section>
+  </section>
+
+  <!-- ===================== DATOS ===================== -->
+  <section class="view" id="v-datos" hidden>
+    <div class="subhead"><button type="button" class="back" data-go="mas">‹ Más</button><h2>Tus datos y respaldo</h2></div>
+    <section class="card">
+      <p class="help">Todo se guarda solo en este dispositivo: nadie más lo ve, ni siquiera quien hizo la app. Si usas Mi plata en el celular y en el PC, cada uno lleva su propia cuenta: descarga un respaldo en uno y cárgalo en el otro para dejarlos iguales.</p>
+      <div class="row-btns">
+        <button type="button" class="btn sec sm" id="respaldo-bajar">Descargar respaldo</button>
+        <label class="btn sec sm" for="respaldo-subir">Cargar respaldo</label>
+        <input type="file" id="respaldo-subir" accept=".json,application/json" hidden>
+      </div>
+      <p class="msg-err" id="respaldo-err" hidden>Ese archivo no es un respaldo de Mi plata.</p>
+      <p class="help">Guardado: <b id="guardado">—</b></p>
+    </section>
+    <section class="card">
+      <h2>Empezar de cero</h2>
+      <p class="help">Borra todo lo de este dispositivo: meses, deudas, metas y gastos. Descarga un respaldo antes por si acaso.</p>
+      <button type="button" class="btn sec sm danger" id="borrar-todo">Borrar todo</button>
+    </section>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <div class="toast-text"><span class="toast-title" id="toast-title"></span><span class="toast-sub" id="toast-sub"></span></div>
+  <button type="button" class="toast-undo" id="toast-undo">Deshacer</button>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
