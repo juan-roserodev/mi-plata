@@ -458,6 +458,26 @@
     });
   }
 
+  /** Divide un pago: la parte que ya pagaste queda como pagada y el resto sigue donde estaba (pendiente o en bolsillo). */
+  function pagarParte(id, monto) {
+    const it = buscarItem(id);
+    if (!it || it.hecho || !(monto > 0) || monto >= it.valor) return;
+    hacer(() => {
+      const parte = clone(it);
+      parte.id = uid('i');
+      parte.nombre = it.nombre + ' (una parte)';
+      parte.valor = monto;
+      parte.hecho = true;
+      parte.fecha_hecho = hoyISO();
+      parte.bolsillo = false;
+      parte.fecha_bolsillo = null;
+      parte.orden = (Number(it.orden) || 0) + 0.1;
+      it.valor -= monto;
+      mesActual().items.push(parte);
+    }, (t) => ['Pagaste ' + money(monto) + ' de ' + it.nombre,
+      'Quedan ' + money(it.valor) + (it.bolsillo ? ' en el bolsillo' : ' por pagar') + '. Disponible: ' + money(t.cuenta) + '.']);
+  }
+
   function guardarItem(id, cambios) {
     const it = buscarItem(id);
     if (!it) return;
@@ -828,6 +848,20 @@
     if (it.tipo === 'sale' && (state.deudas.length || state.metas.length)) {
       destino = selectorDestino(destinoDe(it));
       box.append(campo('¿A dónde va?', destino));
+    }
+    if (modo === 'mes' && it.tipo === 'sale' && !it.hecho) {
+      const parte = entradaPlata(null, 'Ej. 36.000');
+      const errP = el('p', 'msg-err', 'Escribe un valor mayor que cero y menor que ' + money(it.valor) + '.');
+      errP.hidden = true;
+      const okP = () => {
+        const v = parseMoney(parte.value);
+        if (!(v > 0) || v >= it.valor) { errP.hidden = false; return; }
+        pagarParte(it.id, v);
+      };
+      alEnter(parte, okP);
+      const fila2 = el('div', 'inline-form');
+      fila2.append(parte, boton('btn sm', 'Pagué esta parte', okP));
+      box.append(campo('¿Pagaste solo una parte? (el resto sigue ' + (it.bolsillo ? 'en el bolsillo' : 'pendiente') + ')', fila2), errP);
     }
     const err = el('p', 'msg-err', 'Escribe un nombre y un valor mayor que cero.');
     err.hidden = true;
