@@ -846,7 +846,17 @@
       } else if (it.tipo === 'entra') {
         acts.append(accion('act', 'Me llegó', 'hecho', 'Me llegó', true));
       } else if (enBolsillo) {
-        acts.append(accion('act ghost', 'Sacar', 'pendiente', 'Sacar del bolsillo', false), accion('act', 'Pagué', 'hecho', 'Pagué', true));
+        // Del bolsillo casi siempre se saca por partes: el botón pregunta cuánto.
+        const saque = boton('act');
+        saque.append(svgCheck(), document.createTextNode('Saqué plata'));
+        saque.setAttribute('aria-label', 'Saqué plata del bolsillo ' + it.nombre);
+        saque.addEventListener('click', () => {
+          abierto = abierto === 'saca:' + it.id ? null : 'saca:' + it.id;
+          render(false);
+          const f = document.getElementById('saca-' + it.id);
+          if (abierto && f) { f.focus(); f.select(); }
+        });
+        acts.append(accion('act ghost', 'Devolver', 'pendiente', 'Devolver al disponible', false), saque);
       } else {
         acts.append(accion('act bolsa', 'Bolsillo', 'bolsillo', 'Separar en bolsillo', false), accion('act', 'Pagué', 'hecho', 'Pagué', true));
       }
@@ -854,7 +864,32 @@
     }
 
     if (abierto === clave) li.append(panelItem(it, modo));
+    if (abierto === 'saca:' + it.id) li.append(panelSacar(it));
     return li;
+  }
+
+  /** Panel rápido para sacar plata de un bolsillo: cuánto y para qué. Si sacas todo, queda pagado. */
+  function panelSacar(it) {
+    const box = el('div', 'edit');
+    const resto = restoDe(it);
+    const valor = entradaPlata(resto);
+    valor.id = 'saca-' + it.id;
+    const para = entrada({ maxlength: '40', placeholder: 'Ej. 2.ª tanqueada' });
+    const two = el('div', 'two');
+    two.append(campo('¿Cuánto sacaste?', valor), campo('¿Para qué?', para));
+    const err = el('p', 'msg-err', 'Escribe un valor mayor que cero y hasta ' + money(resto) + '.');
+    err.hidden = true;
+    const ok = () => {
+      const v = parseMoney(valor.value);
+      if (!(v > 0) || v > resto) { err.hidden = false; return; }
+      pagarParte(it.id, v, para.value.trim().slice(0, 40));
+    };
+    alEnter(valor, () => para.focus());
+    alEnter(para, ok);
+    const b = el('div', 'row-btns');
+    b.append(boton('btn sm', 'Listo', ok), boton('btn sec sm', 'Cancelar', () => { abierto = null; render(false); }));
+    box.append(el('p', 'help', 'En el bolsillo hay ' + money(resto) + '. Si sacaste todo, deja el valor como está.'), two, err, b);
+    return box;
   }
 
   function panelItem(it, modo) {
