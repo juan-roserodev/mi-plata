@@ -249,30 +249,48 @@
   /** Lo que ya salió de un pago (todo si está pagado, o la suma de lo que fuiste sacando). */
   const pagadoDe = (it) => (it.hecho ? Number(it.valor) || 0 : Math.min(Number(it.valor) || 0, suma(it.salidas || [], (x) => x.valor)));
   const restoDe = (it) => (Number(it.valor) || 0) - pagadoDe(it);
+  /** Entradas que llegan por partes (por ejemplo, turnos). */
+  const recibidoDe = (it) => (it.hecho ? Number(it.valor) || 0 : Math.min(Number(it.valor) || 0, suma(it.llegadas || [], (x) => x.valor)));
+  /** Lo que hay en el bolsillo para este pago: lo separado menos lo que ya se sacó de ahí. */
+  const enBolsilloDe = (it) => {
+    if (it.tipo !== 'sale' || !it.bolsillo || it.hecho) return 0;
+    const separado = it.separado != null ? Number(it.separado) || 0 : Number(it.valor) || 0;
+    const sacado = suma((it.salidas || []).filter((x) => x.deBolsillo !== false), (x) => x.valor);
+    return Math.max(0, Math.min(restoDe(it), separado - sacado));
+  };
+  /** Lo que falta pagar y todavía no está separado. */
+  const porSepararDe = (it) => (it.hecho ? 0 : restoDe(it) - enBolsilloDe(it));
 
   function totales(mes = mesActual()) {
     const t = {
       recibido: 0, porRecibir: 0, pagado: 0, porPagar: 0, bolsillos: 0, entraTotal: 0, saleTotal: 0, gastado: 0,
-      nSale: 0, nSaleHechos: 0, nBolsillo: 0, nEntra: 0, nEntraHechos: 0,
+      nSale: 0, nSaleHechos: 0, nBolsillo: 0, nPorSeparar: 0, nEntra: 0, nEntraHechos: 0,
     };
     mes.items.forEach((it) => {
       if (it.pasado) return;
       const v = Number(it.valor) || 0;
       if (it.tipo === 'entra') {
         t.entraTotal += v; t.nEntra++;
-        if (it.hecho) { t.recibido += v; t.nEntraHechos++; } else t.porRecibir += v;
+        const r = recibidoDe(it);
+        t.recibido += r; t.porRecibir += v - r;
+        if (it.hecho) t.nEntraHechos++;
       } else {
         t.saleTotal += v; t.nSale++;
         t.pagado += pagadoDe(it);
         if (it.hecho) t.nSaleHechos++;
-        else if (it.bolsillo) { t.bolsillos += restoDe(it); t.nBolsillo++; } else t.porPagar += restoDe(it);
+        else {
+          const b = enBolsilloDe(it);
+          t.bolsillos += b; t.porPagar += restoDe(it) - b;
+          if (b > 0) t.nBolsillo++;
+          if (porSepararDe(it) > 0) t.nPorSeparar++;
+        }
       }
     });
     t.gastado = suma(mes.gastos, (g) => g.valor);
     // «cuenta» es el disponible: lo que el banco muestra sin contar bolsillos.
     t.cuenta = t.recibido - t.pagado - t.bolsillos - t.gastado;
     t.totalCuenta = t.cuenta + t.bolsillos;
-    t.nPendPagos = t.nSale - t.nSaleHechos - t.nBolsillo;
+    t.nPendPagos = t.nPorSeparar;
     t.libre = t.entraTotal - t.saleTotal;
     t.queda = t.libre - t.gastado;
     const hoy = hoyISO();
@@ -447,6 +465,8 @@
       it.fecha_hecho = it.hecho ? hoyISO() : null;
       // Si estaba completo por partes y lo desmarcas, vuelve entero.
       if (!it.hecho && it.salidas && suma(it.salidas, (x) => x.valor) >= it.valor) it.salidas = [];
+      if (!it.hecho && it.llegadas && suma(it.llegadas, (x) => x.valor) >= it.valor) it.llegadas = [];
+      if (estado !== 'bolsillo') delete it.separado;
       it.bolsillo = estado === 'bolsillo';
       if (it.bolsillo && !it.bolsilloNombre) it.bolsilloNombre = nombreBolsillo(it);
       it.fecha_bolsillo = it.bolsillo ? hoyISO() : null;
@@ -471,18 +491,49 @@
   }
 
   /** Sacar o pagar una parte: queda anotado dentro del mismo pago. Cuando se completa, el pago queda pagado. */
-  function pagarParte(id, monto, para) {
+  function pagarParte(id, monto, para, deBolsillo) {
     const it = buscarItem(id);
     if (!it || it.hecho || !(monto > 0) || monto > restoDe(it)) return;
-    const eraBolsillo = !!it.bolsillo;
+    const eraBolsillo = deBolsillo == null ? !!it.bolsillo : deBolsillo;
     hacer(() => {
       it.salidas = it.salidas || [];
-      it.salidas.push({ id: uid('s'), fecha: hoyISO(), valor: monto, nota: para || '' });
+      it.salidas.push({ id: uid('s'), fecha: hoyISO(), valor: monto, nota: para || '', deBolsillo: eraBolsillo });
+      if (!eraBolsillo && it.bolsillo && it.separado == null) it.separado = enBolsilloDe({ ...it, salidas: it.salidas.slice(0, -1) });
       if (restoDe(it) <= 0) { it.hecho = true; it.fecha_hecho = hoyISO(); }
     }, (t) => it.hecho
       ? ['Completaste ' + it.nombre + ': ' + money(it.valor), 'Ya salió todo' + (eraBolsillo ? ' del bolsillo' : '') + '. Disponible: ' + money(t.cuenta) + '.']
       : [(eraBolsillo ? 'Sacaste ' : 'Pagaste ') + money(monto) + (para ? ' para ' + para : '') + ' de ' + it.nombre,
-        'Quedan ' + money(restoDe(it)) + (eraBolsillo ? ' en el bolsillo' : ' por pagar') + '. Disponible: ' + money(t.cuenta) + '.']);
+        'Quedan ' + money(eraBolsillo ? enBolsilloDe(it) : restoDe(it)) + (eraBolsillo ? ' en el bolsillo' : ' por pagar') + '. Disponible: ' + money(t.cuenta) + '.']);
+  }
+
+  /** Separar en un bolsillo todo o una parte de un pago. */
+  function separarParte(id, monto, nombreBolsa) {
+    const it = buscarItem(id);
+    if (!it || it.hecho || !(monto > 0) || monto > porSepararDe(it)) return;
+    hacer(() => {
+      const yaHay = enBolsilloDe(it);
+      const sacado = suma((it.salidas || []).filter((x) => x.deBolsillo !== false), (x) => x.valor);
+      it.bolsillo = true;
+      it.separado = yaHay + monto + sacado;
+      if (nombreBolsa) it.bolsilloNombre = nombreBolsa;
+      else if (!it.bolsilloNombre) it.bolsilloNombre = nombreBolsillo(it);
+      if (!it.fecha_bolsillo) it.fecha_bolsillo = hoyISO();
+    }, (t) => ['Separaste ' + money(monto) + ' en el bolsillo ' + nombreBolsillo(it) + ': ' + it.nombre,
+      'Disponible: ' + money(t.cuenta) + ' · En bolsillos: ' + money(t.bolsillos) + (porSepararDe(it) > 0 ? '. Te falta separar ' + money(porSepararDe(it)) + '.' : '.')]);
+  }
+
+  /** Registrar que te llegó todo o una parte de una entrada. */
+  function recibirParte(id, monto) {
+    const it = buscarItem(id);
+    if (!it || it.hecho || !(monto > 0)) return;
+    const falta = it.valor - recibidoDe(it);
+    if (monto > falta) return;
+    hacer(() => {
+      it.llegadas = it.llegadas || [];
+      it.llegadas.push({ id: uid('l'), fecha: hoyISO(), valor: monto });
+      if (recibidoDe(it) >= it.valor) { it.hecho = true; it.fecha_hecho = hoyISO(); }
+    }, (t) => [it.hecho ? 'Te llegó todo: ' + it.nombre + ' (' + money(it.valor) + ')' : 'Te llegaron ' + money(monto) + ' de ' + it.nombre,
+      (it.hecho ? '' : 'Faltan ' + money(it.valor - recibidoDe(it)) + '. ') + 'Disponible: ' + money(t.cuenta) + '.']);
   }
   function quitarSalida(id, salidaId) {
     const it = buscarItem(id);
@@ -692,15 +743,17 @@
       });
       const pasan = viejo.items.filter((i) => datos.pendientes.includes(i.id));
       // Lo que sigue en bolsillos pasa con su plata: entra como «Bolsillos del mes pasado» y sale como separado.
-      const enBolsillo = suma(pasan.filter((i) => i.tipo === 'sale' && i.bolsillo), restoDe);
+      const enBolsillo = suma(pasan, enBolsilloDe);
       if (enBolsillo > 0) {
         nuevo.items.push({ id: uid('i'), tipo: 'entra', nombre: 'Bolsillos del mes pasado', nota: 'Lo que tenías separado sin pagar', valor: enBolsillo, hecho: true, fecha_hecho: hoyISO(), orden: orden++ });
       }
       pasan.forEach((i) => {
         const it = clone(i);
         it.id = uid('i');
-        it.valor = i.tipo === 'sale' ? restoDe(i) : i.valor;
+        it.valor = i.tipo === 'sale' ? restoDe(i) : i.valor - recibidoDe(i);
+        if (i.tipo === 'sale' && i.bolsillo) it.separado = enBolsilloDe(i);
         it.salidas = [];
+        it.llegadas = [];
         it.hecho = false;
         it.fecha_hecho = null;
         it.orden = orden++;
@@ -800,23 +853,36 @@
   }
 
   /** Una fila de la lista. modo: 'mes' (con botón Pagué / Me llegó) o 'fijo'. */
-  function fila(it, modo) {
+  /** Una fila de la lista. modo: 'mes' o 'fijo'. vista (solo pagos): 'bolsa' muestra lo que hay en el bolsillo; si no, lo que falta. */
+  function fila(it, modo, vista) {
     const done = modo === 'mes' && !!it.hecho;
-    const clave = (modo === 'fijo' ? 'fijo:' : 'item:') + it.id;
+    const clave = (modo === 'fijo' ? 'fijo:' : 'item:' + (vista || '') + ':') + it.id;
     const li = el('li', 'item' + (done ? ' done' : ''));
     li.dataset.id = it.id;
+    const enMes = modo === 'mes' && !done;
+    const esSale = it.tipo === 'sale';
+    const enBolsa = enMes && esSale ? enBolsilloDe(it) : 0;
+    const salidas = modo === 'mes' ? (it.salidas || []) : [];
+    const llegadas = modo === 'mes' ? (it.llegadas || []) : [];
+    let mostrar = it.valor;
+    if (enMes && esSale) mostrar = vista === 'bolsa' ? enBolsa : porSepararDe(it);
+    if (enMes && !esSale) mostrar = it.valor - recibidoDe(it);
+    const deTotal = mostrar !== it.valor ? ' de ' + money(it.valor) : '';
 
     const info = boton('info');
     info.setAttribute('aria-expanded', abierto === clave ? 'true' : 'false');
-    info.setAttribute('aria-label', it.nombre + ', ' + money(it.valor) + '. Toca para editar');
-    const salidas = modo === 'mes' ? (it.salidas || []) : [];
-    const parcial = !done && salidas.length > 0;
-    const mostrar = parcial ? restoDe(it) : it.valor;
-    info.append(el('span', 'name', it.nombre), el('span', 'val-inline', money(mostrar) + (parcial ? ' de ' + money(it.valor) : '')));
-    const enBolsillo = modo === 'mes' && !done && !!it.bolsillo;
-    const estadoTxt = done ? textoHecho(it) : enBolsillo ? (parcial ? 'Quedan en el bolsillo' : 'En bolsillo' + (it.fecha_bolsillo ? ' desde el ' + fechaCorta(it.fecha_bolsillo) : '')) : parcial ? 'Te falta' : '';
-    const salidasTxt = salidas.length ? (it.bolsillo ? 'Sacaste: ' : 'Pagaste: ') + salidas.map((x) => (x.nota || fechaCorta(x.fecha)) + ' ' + money(x.valor)).join(' · ') : '';
-    const nota = [estadoTxt, salidasTxt, textoDestino(it), it.nota].filter(Boolean).join(' · ');
+    info.setAttribute('aria-label', it.nombre + ', ' + money(mostrar) + '. Toca para editar');
+    info.append(el('span', 'name', it.nombre), el('span', 'val-inline', money(mostrar) + deTotal));
+    let estadoTxt = '';
+    if (done) estadoTxt = textoHecho(it);
+    else if (enMes && esSale && vista === 'bolsa') estadoTxt = 'En el bolsillo';
+    else if (enMes && esSale && enBolsa > 0) estadoTxt = 'Falta separar · ya tienes ' + money(enBolsa) + ' en el bolsillo ' + nombreBolsillo(it);
+    else if (enMes && !esSale && llegadas.length) estadoTxt = 'Falta que te llegue';
+    const partesTxt = [
+      salidas.length ? 'Sacaste: ' + salidas.map((x) => (x.nota || fechaCorta(x.fecha)) + ' ' + money(x.valor)).join(' · ') : '',
+      llegadas.length ? 'Te llegó: ' + llegadas.map((x) => money(x.valor) + ' (' + fechaCorta(x.fecha) + ')').join(' · ') : '',
+    ].filter(Boolean).join(' · ');
+    const nota = [estadoTxt, partesTxt, textoDestino(it), it.nota].filter(Boolean).join(' · ');
     if (nota) info.append(el('span', 'note', nota));
     info.addEventListener('click', () => {
       abierto = abierto === clave ? null : clave;
@@ -824,7 +890,7 @@
       const inp = document.getElementById('editar-' + it.id);
       if (abierto && inp) inp.focus();
     });
-    li.append(info, el('span', 'val', money(mostrar) + (parcial ? ' de ' + money(it.valor) : '')));
+    li.append(info, el('span', 'val', money(mostrar) + deTotal));
 
     if (modo === 'mes') {
       const acts = el('span', 'acts');
@@ -832,7 +898,7 @@
         const b = boton(cls);
         if (conCheck) b.append(svgCheck());
         b.append(document.createTextNode(texto));
-        b.setAttribute('aria-label', etiqueta + ' ' + it.nombre + ', ' + money(it.valor));
+        b.setAttribute('aria-label', etiqueta + ' ' + it.nombre);
         b.addEventListener('click', () => {
           $$('button', acts).forEach((x) => { x.disabled = true; });
           if (reduceMotion) { marcarItem(it.id, estado); return; }
@@ -841,54 +907,81 @@
         });
         return b;
       };
-      if (done) {
-        acts.append(accion('act ghost', 'Desmarcar', 'pendiente', 'Desmarcar', false));
-      } else if (it.tipo === 'entra') {
-        acts.append(accion('act', 'Me llegó', 'hecho', 'Me llegó', true));
-      } else if (enBolsillo) {
-        // Del bolsillo casi siempre se saca por partes: el botón pregunta cuánto.
-        const saque = boton('act');
-        saque.append(svgCheck(), document.createTextNode('Saqué plata'));
-        saque.setAttribute('aria-label', 'Saqué plata del bolsillo ' + it.nombre);
-        saque.addEventListener('click', () => {
-          abierto = abierto === 'saca:' + it.id ? null : 'saca:' + it.id;
+      /** Botón que abre un panel pequeño (cuánto). */
+      const abre = (cls, texto, tipoPanel, etiqueta, conCheck) => {
+        const b = boton(cls);
+        if (conCheck) b.append(svgCheck());
+        b.append(document.createTextNode(texto));
+        b.setAttribute('aria-label', etiqueta + ' ' + it.nombre);
+        b.addEventListener('click', () => {
+          const k = tipoPanel + ':' + it.id;
+          abierto = abierto === k ? null : k;
           render(false);
-          const f = document.getElementById('saca-' + it.id);
+          const f = document.getElementById(tipoPanel + '-' + it.id);
           if (abierto && f) { f.focus(); f.select(); }
         });
-        acts.append(accion('act ghost', 'Devolver', 'pendiente', 'Devolver al disponible', false), saque);
+        return b;
+      };
+      const simple = !(it.salidas || []).length && !it.bolsillo;
+      if (done) {
+        acts.append(accion('act ghost', 'Desmarcar', 'pendiente', 'Desmarcar', false));
+      } else if (!esSale) {
+        acts.append(abre('act', 'Me llegó', 'llega', 'Me llegó', true));
+      } else if (vista === 'bolsa') {
+        acts.append(accion('act ghost', 'Devolver', 'pendiente', 'Devolver al disponible', false), abre('act', 'Saqué plata', 'saca', 'Saqué plata del bolsillo', true));
       } else {
-        acts.append(accion('act bolsa', 'Bolsillo', 'bolsillo', 'Separar en bolsillo', false), accion('act', 'Pagué', 'hecho', 'Pagué', true));
+        acts.append(abre('act bolsa', 'Bolsillo', 'separa', 'Separar en bolsillo', false),
+          simple ? accion('act', 'Pagué', 'hecho', 'Pagué', true) : abre('act', 'Pagué', 'paga', 'Pagué', true));
       }
       li.append(acts);
     }
 
     if (abierto === clave) li.append(panelItem(it, modo));
-    if (abierto === 'saca:' + it.id) li.append(panelSacar(it));
+    if (abierto === 'saca:' + it.id && vista === 'bolsa') li.append(panelCuanto(it, 'saca'));
+    if (abierto === 'separa:' + it.id && vista !== 'bolsa') li.append(panelCuanto(it, 'separa'));
+    if (abierto === 'paga:' + it.id && vista !== 'bolsa') li.append(panelCuanto(it, 'paga'));
+    if (abierto === 'llega:' + it.id) li.append(panelCuanto(it, 'llega'));
     return li;
   }
 
-  /** Panel rápido para sacar plata de un bolsillo: cuánto y para qué. Si sacas todo, queda pagado. */
-  function panelSacar(it) {
+  /** Panel pequeño que pregunta cuánto: sacar del bolsillo, separar, pagar o recibir. */
+  function panelCuanto(it, tipo) {
     const box = el('div', 'edit');
-    const resto = restoDe(it);
-    const valor = entradaPlata(resto);
-    valor.id = 'saca-' + it.id;
-    const para = entrada({ maxlength: '40', placeholder: 'Ej. 2.ª tanqueada' });
-    const two = el('div', 'two');
-    two.append(campo('¿Cuánto sacaste?', valor), campo('¿Para qué?', para));
-    const err = el('p', 'msg-err', 'Escribe un valor mayor que cero y hasta ' + money(resto) + '.');
+    const tope = tipo === 'saca' ? enBolsilloDe(it) : tipo === 'llega' ? it.valor - recibidoDe(it) : porSepararDe(it);
+    const valor = entradaPlata(tope);
+    valor.id = tipo + '-' + it.id;
+    const textos = {
+      saca: ['¿Cuánto sacaste?', 'En el bolsillo hay ' + money(tope) + '. Si sacaste todo, deja el valor como está.'],
+      separa: ['¿Cuánto separaste?', 'Falta separar ' + money(tope) + '. Si separaste solo una parte, escribe cuánto.'],
+      paga: ['¿Cuánto pagaste?', 'Falta pagar ' + money(tope) + ' (sin contar lo que está en el bolsillo).'],
+      llega: ['¿Cuánto te llegó?', 'Falta que te llegue ' + money(tope) + '. Si te llegó solo una parte, escribe cuánto.'],
+    }[tipo];
+    let extra = null;
+    if (tipo === 'saca' || tipo === 'paga') extra = campo('¿Para qué? (opcional)', entrada({ maxlength: '40', placeholder: 'Ej. 2.ª tanqueada' }));
+    if (tipo === 'separa') {
+      const b = entrada({ maxlength: '30', list: 'nombres-bolsillos' });
+      b.value = nombreBolsillo(it);
+      extra = campo('¿En qué bolsillo?', b);
+    }
+    const two = el('div', extra ? 'two' : 'stack');
+    two.append(campo(textos[0], valor));
+    if (extra) two.append(extra);
+    const err = el('p', 'msg-err', 'Escribe un valor mayor que cero y hasta ' + money(tope) + '.');
     err.hidden = true;
     const ok = () => {
       const v = parseMoney(valor.value);
-      if (!(v > 0) || v > resto) { err.hidden = false; return; }
-      pagarParte(it.id, v, para.value.trim().slice(0, 40));
+      if (!(v > 0) || v > tope) { err.hidden = false; return; }
+      const txt = extra ? extra.querySelector('input').value.trim().slice(0, 40) : '';
+      if (tipo === 'saca') pagarParte(it.id, v, txt, true);
+      if (tipo === 'paga') pagarParte(it.id, v, txt, false);
+      if (tipo === 'separa') separarParte(it.id, v, txt);
+      if (tipo === 'llega') recibirParte(it.id, v);
     };
-    alEnter(valor, () => para.focus());
-    alEnter(para, ok);
+    alEnter(valor, ok);
+    if (extra) alEnter(extra.querySelector('input'), ok);
     const b = el('div', 'row-btns');
     b.append(boton('btn sm', 'Listo', ok), boton('btn sec sm', 'Cancelar', () => { abierto = null; render(false); }));
-    box.append(el('p', 'help', 'En el bolsillo hay ' + money(resto) + '. Si sacaste todo, deja el valor como está.'), two, err, b);
+    box.append(el('p', 'help', textos[1]), two, err, b);
     return box;
   }
 
@@ -977,7 +1070,7 @@
     $('#kpi-bolsillos').hidden = !t.bolsillos;
     $('#recibo-bolsillos').hidden = !t.bolsillos;
     const porBolsa = {};
-    mes.items.filter((i) => i.tipo === 'sale' && i.bolsillo && !i.hecho && !i.pasado).forEach((i) => { porBolsa[nombreBolsillo(i)] = (porBolsa[nombreBolsillo(i)] || 0) + restoDe(i); });
+    mes.items.filter((i) => enBolsilloDe(i) > 0 && !i.pasado).forEach((i) => { porBolsa[nombreBolsillo(i)] = (porBolsa[nombreBolsillo(i)] || 0) + enBolsilloDe(i); });
     $('#recibo-bolsillos').replaceChildren(document.createTextNode('Además tienes '), el('b', null, money(t.bolsillos)),
       document.createTextNode(' en bolsillos: ' + Object.keys(porBolsa).sort().map((n) => n + ' ' + money(porBolsa[n])).join(' · ') + '.'),
       document.createTextNode(' Total en la cuenta: ' + money(t.totalCuenta) + '. Esa plata ya está apartada para sus pagos, por eso no suma a tu libre.'));
@@ -1064,22 +1157,22 @@
     const grupo = (i) => (deudaPorId(i.deudaId) ? 'deudas' : metaPorId(i.metaId) ? 'ahorro' : 'cuentas');
     ['cuentas', 'deudas', 'ahorro'].forEach((g) => {
       const todos = sale.filter((i) => grupo(i) === g);
-      const pend = todos.filter((i) => !i.hecho && !i.bolsillo).sort(porOrden);
+      const pend = todos.filter((i) => porSepararDe(i) > 0).sort(porOrden);
       if (g !== 'cuentas') $('#g-' + g).hidden = todos.length === 0;
       llenar($('#l-' + g), pend);
-      $('#g-' + g + '-sub').textContent = pend.length ? 'Faltan ' + money(suma(pend, restoDe)) : '';
+      $('#g-' + g + '-sub').textContent = pend.length ? 'Faltan ' + money(suma(pend, porSepararDe)) : '';
       $('#g-' + g + '-vacio').hidden = pend.length > 0 || todos.length === 0;
     });
-    const bolsas = sale.filter((i) => !i.hecho && i.bolsillo).sort(porOrden);
+    const bolsas = sale.filter((i) => enBolsilloDe(i) > 0).sort(porOrden);
     $('#g-bolsillo').hidden = bolsas.length === 0;
     const grupos = {};
     bolsas.forEach((i) => { (grupos[nombreBolsillo(i)] = grupos[nombreBolsillo(i)] || []).push(i); });
     $('#l-bolsillo').replaceChildren(...Object.keys(grupos).sort().map((nb) => {
       const w = el('div', 'bolsa-grupo');
       const head = el('div', 'res-top');
-      head.append(el('h3', null, 'Bolsillo ' + nb), el('b', null, money(suma(grupos[nb], restoDe))));
+      head.append(el('h3', null, 'Bolsillo ' + nb), el('b', null, money(suma(grupos[nb], enBolsilloDe))));
       const ul = el('ul', 'list');
-      ul.append(...grupos[nb].map((i) => fila(i, 'mes')));
+      ul.append(...grupos[nb].map((i) => fila(i, 'mes', 'bolsa')));
       w.append(head, ul);
       return w;
     }));
@@ -1629,9 +1722,13 @@
     ulP.id = 'mn-pendientes';
     pendientes.forEach((i) => {
       // Lo que está en un bolsillo pasa con su plata: no cambia el libre del mes nuevo y va marcado por defecto.
-      if (i.bolsillo) { ulP.append(fila3(i.id, i.nombre, 'En bolsillo: pasa con su plata', restoDe(i), 0, true)); return; }
+      if (enBolsilloDe(i) > 0) {
+        const ps = porSepararDe(i);
+        ulP.append(fila3(i.id, i.nombre, money(enBolsilloDe(i)) + ' en bolsillo pasan con su plata' + (ps > 0 ? ' · faltan ' + money(ps) : ''), ps > 0 ? ps : enBolsilloDe(i), ps > 0 ? -1 : 0, true));
+        return;
+      }
       const sub = yaEnFijos(i) ? 'Ya viene en tus fijos' : i.tipo === 'entra' ? 'Por recibir' : textoDestino(i) || 'Por pagar';
-      ulP.append(fila3(i.id, i.nombre, sub, i.tipo === 'sale' ? restoDe(i) : i.valor, i.tipo === 'entra' ? 1 : -1, !yaEnFijos(i)));
+      ulP.append(fila3(i.id, i.nombre, sub, i.tipo === 'sale' ? restoDe(i) : i.valor - recibidoDe(i), i.tipo === 'entra' ? 1 : -1, !yaEnFijos(i)));
     });
     c4.append(ulP);
     c4.hidden = pendientes.length === 0;

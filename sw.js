@@ -2,7 +2,7 @@
    Guarda los archivos de la app para que abra sin internet.
    Estrategia: primero internet (para tener siempre la última versión);
    si la red tarda más de 3 segundos o no hay, usa lo guardado. */
-const CACHE = 'mi-plata-v5';
+const CACHE = 'mi-plata-v6';
 const ARCHIVOS = [
   './',
   './index.html',
