@@ -506,34 +506,43 @@
         'Quedan ' + money(eraBolsillo ? enBolsilloDe(it) : restoDe(it)) + (eraBolsillo ? ' en el bolsillo' : ' por pagar') + '. Disponible: ' + money(t.cuenta) + '.']);
   }
 
+  /** Mete plata en el bolsillo de un pago (sin deshacer propio). */
+  function meterEnBolsillo(it, monto, nombreBolsa) {
+    const yaHay = enBolsilloDe(it);
+    const sacado = suma((it.salidas || []).filter((x) => x.deBolsillo !== false), (x) => x.valor);
+    it.bolsillo = true;
+    it.separado = yaHay + monto + sacado;
+    if (nombreBolsa) it.bolsilloNombre = nombreBolsa;
+    else if (!it.bolsilloNombre) it.bolsilloNombre = nombreBolsillo(it);
+    if (!it.fecha_bolsillo) it.fecha_bolsillo = hoyISO();
+  }
+
   /** Separar en un bolsillo todo o una parte de un pago. */
   function separarParte(id, monto, nombreBolsa) {
     const it = buscarItem(id);
     if (!it || it.hecho || !(monto > 0) || monto > porSepararDe(it)) return;
-    hacer(() => {
-      const yaHay = enBolsilloDe(it);
-      const sacado = suma((it.salidas || []).filter((x) => x.deBolsillo !== false), (x) => x.valor);
-      it.bolsillo = true;
-      it.separado = yaHay + monto + sacado;
-      if (nombreBolsa) it.bolsilloNombre = nombreBolsa;
-      else if (!it.bolsilloNombre) it.bolsilloNombre = nombreBolsillo(it);
-      if (!it.fecha_bolsillo) it.fecha_bolsillo = hoyISO();
-    }, (t) => ['Separaste ' + money(monto) + ' en el bolsillo ' + nombreBolsillo(it) + ': ' + it.nombre,
+    hacer(() => meterEnBolsillo(it, monto, nombreBolsa), (t) => ['Separaste ' + money(monto) + ' en el bolsillo ' + nombreBolsillo(it) + ': ' + it.nombre,
       'Disponible: ' + money(t.cuenta) + ' · En bolsillos: ' + money(t.bolsillos) + (porSepararDe(it) > 0 ? '. Te falta separar ' + money(porSepararDe(it)) + '.' : '.')]);
   }
 
   /** Registrar que te llegó todo o una parte de una entrada. */
-  function recibirParte(id, monto) {
+  function recibirParte(id, monto, bolsaId) {
     const it = buscarItem(id);
     if (!it || it.hecho || !(monto > 0)) return;
     const falta = it.valor - recibidoDe(it);
     if (monto > falta) return;
+    const destino = bolsaId ? buscarItem(bolsaId) : null;
+    const aBolsa = destino && !destino.hecho ? Math.min(monto, porSepararDe(destino)) : 0;
     hacer(() => {
       it.llegadas = it.llegadas || [];
       it.llegadas.push({ id: uid('l'), fecha: hoyISO(), valor: monto });
       if (recibidoDe(it) >= it.valor) { it.hecho = true; it.fecha_hecho = hoyISO(); }
-    }, (t) => [it.hecho ? 'Te llegó todo: ' + it.nombre + ' (' + money(it.valor) + ')' : 'Te llegaron ' + money(monto) + ' de ' + it.nombre,
-      (it.hecho ? '' : 'Faltan ' + money(it.valor - recibidoDe(it)) + '. ') + 'Disponible: ' + money(t.cuenta) + '.']);
+      if (aBolsa > 0) meterEnBolsillo(destino, aBolsa);
+    }, (t) => [(it.hecho ? 'Te llegó todo: ' + it.nombre + ' (' + money(it.valor) + ')' : 'Te llegaron ' + money(monto) + ' de ' + it.nombre)
+        + (aBolsa > 0 ? ' → bolsillo ' + nombreBolsillo(destino) : ''),
+      (it.hecho ? '' : 'Faltan ' + money(it.valor - recibidoDe(it)) + '. ')
+        + (aBolsa > 0 ? 'En el bolsillo ' + nombreBolsillo(destino) + ': ' + money(enBolsilloDe(destino)) + '. ' : '')
+        + 'Disponible: ' + money(t.cuenta) + '.']);
   }
   function quitarSalida(id, salidaId) {
     const it = buscarItem(id);
@@ -958,12 +967,26 @@
     }[tipo];
     let extra = null;
     if (tipo === 'saca' || tipo === 'paga') extra = campo('¿Para qué? (opcional)', entrada({ maxlength: '40', placeholder: 'Ej. 2.ª tanqueada' }));
+    if (tipo === 'llega') {
+      const sel = el('select', 'input');
+      const op = (val, txt) => { const o = el('option', null, txt); o.value = val; sel.append(o); };
+      op('', 'No, queda disponible para gastar');
+      const nota = (it.nota || '').toLowerCase();
+      let sugerido = '';
+      mesActual().items.filter((x) => x.tipo === 'sale' && !x.hecho && porSepararDe(x) > 0).forEach((x) => {
+        const nb = nombreBolsillo(x);
+        op(x.id, (x.bolsillo ? 'Bolsillo ' + nb : 'Separar para: ' + x.nombre) + ' · falta ' + money(porSepararDe(x)));
+        if (!sugerido && x.bolsillo && nota.includes(nb.toLowerCase())) sugerido = x.id;
+      });
+      sel.value = sugerido;
+      extra = campo('¿Lo guardaste en un bolsillo?', sel);
+    }
     if (tipo === 'separa') {
       const b = entrada({ maxlength: '30', list: 'nombres-bolsillos' });
       b.value = nombreBolsillo(it);
       extra = campo('¿En qué bolsillo?', b);
     }
-    const two = el('div', extra ? 'two' : 'stack');
+    const two = el('div', extra && tipo !== 'llega' ? 'two' : 'stack');
     two.append(campo(textos[0], valor));
     if (extra) two.append(extra);
     const err = el('p', 'msg-err', 'Escribe un valor mayor que cero y hasta ' + money(tope) + '.');
@@ -971,14 +994,15 @@
     const ok = () => {
       const v = parseMoney(valor.value);
       if (!(v > 0) || v > tope) { err.hidden = false; return; }
-      const txt = extra ? extra.querySelector('input').value.trim().slice(0, 40) : '';
+      const inp = extra ? extra.querySelector('input, select') : null;
+      const txt = inp ? inp.value.trim().slice(0, 40) : '';
       if (tipo === 'saca') pagarParte(it.id, v, txt, true);
       if (tipo === 'paga') pagarParte(it.id, v, txt, false);
       if (tipo === 'separa') separarParte(it.id, v, txt);
-      if (tipo === 'llega') recibirParte(it.id, v);
+      if (tipo === 'llega') recibirParte(it.id, v, txt);
     };
     alEnter(valor, ok);
-    if (extra) alEnter(extra.querySelector('input'), ok);
+    if (extra && extra.querySelector('input')) alEnter(extra.querySelector('input'), ok);
     const b = el('div', 'row-btns');
     b.append(boton('btn sm', 'Listo', ok), boton('btn sec sm', 'Cancelar', () => { abierto = null; render(false); }));
     box.append(el('p', 'help', textos[1]), two, err, b);
