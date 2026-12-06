@@ -876,20 +876,25 @@
     let mostrar = it.valor;
     if (enMes && esSale) mostrar = vista === 'bolsa' ? enBolsa : porSepararDe(it);
     if (enMes && !esSale) mostrar = it.valor - recibidoDe(it);
-    const deTotal = mostrar !== it.valor ? ' de ' + money(it.valor) : '';
+    const llevas = !enMes ? 0 : esSale ? pagadoDe(it) + enBolsa : recibidoDe(it);
+    const enProgreso = enMes && vista !== 'bolsa' && llevas > 0;
+    const deTotal = enProgreso ? '' : mostrar !== it.valor ? ' de ' + money(it.valor) : '';
+    const valTxt = (enProgreso ? 'Faltan ' : '') + money(mostrar) + deTotal;
 
     const info = boton('info');
     info.setAttribute('aria-expanded', abierto === clave ? 'true' : 'false');
-    info.setAttribute('aria-label', it.nombre + ', ' + money(mostrar) + '. Toca para editar');
-    info.append(el('span', 'name', it.nombre), el('span', 'val-inline', money(mostrar) + deTotal));
+    info.setAttribute('aria-label', it.nombre + ', ' + valTxt + '. Toca para editar');
+    info.append(el('span', 'name', it.nombre), el('span', 'val-inline', valTxt));
     let estadoTxt = '';
     if (done) estadoTxt = textoHecho(it);
     else if (enMes && esSale && vista === 'bolsa') estadoTxt = 'En el bolsillo';
-    else if (enMes && esSale && enBolsa > 0) estadoTxt = 'Falta separar · ya tienes ' + money(enBolsa) + ' en el bolsillo ' + nombreBolsillo(it);
-    else if (enMes && !esSale && llegadas.length) estadoTxt = 'Falta que te llegue';
+    else if (enProgreso && esSale) estadoTxt = 'Llevas ' + money(llevas) + ' de ' + money(it.valor)
+      + (enBolsa > 0 && enBolsa === llevas ? ' en el bolsillo ' + nombreBolsillo(it)
+        : enBolsa > 0 ? ' (' + money(enBolsa) + ' en el bolsillo ' + nombreBolsillo(it) + ')' : ' pagados');
+    else if (enProgreso) estadoTxt = 'Te llegaron ' + money(llevas) + ' de ' + money(it.valor);
     const partesTxt = [
       salidas.length ? 'Sacaste: ' + salidas.map((x) => (x.nota || fechaCorta(x.fecha)) + ' ' + money(x.valor)).join(' · ') : '',
-      llegadas.length ? 'Te llegó: ' + llegadas.map((x) => money(x.valor) + ' (' + fechaCorta(x.fecha) + ')').join(' · ') : '',
+      llegadas.length ? (enProgreso ? '' : 'Te llegó: ') + llegadas.map((x) => money(x.valor) + ' el ' + fechaCorta(x.fecha)).join(' + ') : '',
     ].filter(Boolean).join(' · ');
     const nota = [estadoTxt, partesTxt, textoDestino(it), it.nota].filter(Boolean).join(' · ');
     if (nota) info.append(el('span', 'note', nota));
@@ -899,7 +904,7 @@
       const inp = document.getElementById('editar-' + it.id);
       if (abierto && inp) inp.focus();
     });
-    li.append(info, el('span', 'val', money(mostrar) + deTotal));
+    li.append(info, el('span', 'val', valTxt));
 
     if (modo === 'mes') {
       const acts = el('span', 'acts');
