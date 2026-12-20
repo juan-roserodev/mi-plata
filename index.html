@@ -70,12 +70,18 @@
       <input type="file" id="bienvenida-archivo" accept=".json,application/json" hidden>
       <p class="help">Si tienes un respaldo de Mi plata (un archivo .json), cárgalo aquí y queda todo como lo tenías.</p>
       <p class="msg-err" id="bienvenida-err" hidden>Ese archivo no es un respaldo de Mi plata.</p>
+      <button type="button" class="btn sec" id="bienvenida-rescate" hidden>Descargar datos que no se pudieron abrir</button>
       <button type="button" class="btn sec" id="bienvenida-cero">Empezar desde cero</button>
     </section>
   </section>
 
   <!-- ===================== INICIO ===================== -->
   <section class="view" id="v-inicio" hidden>
+    <section class="card aviso-respaldo" id="aviso-respaldo" hidden>
+      <h2>Guarda un respaldo</h2>
+      <p class="help"><span id="aviso-respaldo-txt"></span> Tus datos viven solo en este celular: si el navegador borra su memoria, con el respaldo no pierdes nada. Guárdalo en Drive o mándatelo por WhatsApp.</p>
+      <button type="button" class="btn" id="aviso-respaldo-btn">Descargar respaldo</button>
+    </section>
     <section class="card tip" id="tip" hidden>
       <h2>Así se usa</h2>
       <ol>

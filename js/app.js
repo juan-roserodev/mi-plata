@@ -14,6 +14,8 @@
   const KEY = 'mi-plata';
   const KEY_GUIA = 'mi-plata-guia-vista';
   const KEY_INSTALAR_NO = 'mi-plata-instalar-no';
+  const KEY_RESPALDO = 'mi-plata-ultimo-respaldo';
+  const KEY_RESCATE = 'mi-plata-rescate';
   const CATEGORIAS = ['Comida', 'Domicilios', 'Mecato', 'Salidas', 'Peluquería', 'Transporte', 'Imprevistos', 'Otro'];
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
   const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -218,7 +220,9 @@
       const j = JSON.parse(raw);
       const s = desdeRespaldo(j);
       if (s) { savedAt = j.at || null; return s; }
-    } catch (e) { /* respaldo dañado: se arranca de cero */ }
+    } catch (e) { /* se guarda abajo para no perderlo */ }
+    // No se pudo leer: se guarda una copia aparte para poder rescatarla.
+    try { localStorage.setItem(KEY_RESCATE, raw); } catch (e) { /* nada */ }
     return null;
   }
 
@@ -788,7 +792,24 @@
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    toast('Respaldo descargado', 'Quedó en tu carpeta de descargas.');
+    try { localStorage.setItem(KEY_RESPALDO, String(Date.now())); } catch (e) { /* nada */ }
+    toast('Respaldo descargado', 'Quedó en tu carpeta de descargas. Guárdalo también en Drive o WhatsApp.');
+    if (state) render();
+  }
+  function diasSinRespaldo() {
+    let t = 0;
+    try { t = Number(localStorage.getItem(KEY_RESPALDO)) || 0; } catch (e) { t = 0; }
+    return t ? Math.floor((Date.now() - t) / 86400000) : null;
+  }
+  function descargarRescate() {
+    let raw = null;
+    try { raw = localStorage.getItem(KEY_RESCATE); } catch (e) { raw = null; }
+    if (!raw) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    a.download = 'mi-plata-rescate.json';
+    document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   async function leerRespaldo(file) {
     const j = JSON.parse(await file.text());
@@ -1088,6 +1109,14 @@
 
   // ---- Inicio ----
   function renderInicio(t, mes) {
+    const dias = diasSinRespaldo();
+    const avisoR = $('#aviso-respaldo');
+    if (avisoR) {
+      avisoR.hidden = dias !== null && dias < 7;
+      $('#aviso-respaldo-txt').textContent = dias === null
+        ? 'Aún no has descargado un respaldo.'
+        : 'Hace ' + dias + ' días que no descargas un respaldo.';
+    }
     $('#libre-pasado').hidden = t.queda >= 0;
     setMeter($('#libre-meter'), t.libre > 0 ? Math.max(0, t.queda) / t.libre : 0, t.queda < 0);
     $('#dias-txt').replaceChildren(
@@ -1982,6 +2011,8 @@
       input.value = '';
     }
   });
+  $('#bienvenida-rescate').addEventListener('click', descargarRescate);
+  $('#aviso-respaldo-btn').addEventListener('click', descargarRespaldo);
   $('#bienvenida-cero').addEventListener('click', () => entrarConDatos(estadoVacio(), 'Listo, empezamos', 'Agrega lo que te entra y lo que pagas este mes.'));
 
   // Respaldo
@@ -2057,6 +2088,7 @@
   state = load();
   render(false);
   $('#tip').hidden = guiaVista;
+  try { $('#bienvenida-rescate').hidden = !localStorage.getItem(KEY_RESCATE); } catch (e) { /* nada */ }
   showView(state ? (location.hash.slice(1) || 'inicio') : 'bienvenida', { push: false });
 
   // Al volver a la app otro día, refresca fechas y días restantes.
