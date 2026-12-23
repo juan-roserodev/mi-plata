@@ -2,9 +2,9 @@
 import { abrirHoja, opciones, pasoHoja } from '../avisos.js';
 import { alEnter, campo, entradaPlata, entradaTexto, html, poner, valorDe } from '../dom.js';
 import { estado } from '../estado.js';
-import { deudaDe, infoDeuda, mesDe, restoDe, totales } from '../modelo.js';
+import { deudaDe, enBolsilloDe, infoDeuda, itemDe, mesDe, restoDe, totales } from '../modelo.js';
 import { agregarItem, ajustarSaldo, cobrar, eliminarDeuda, pagar } from '../movimientos.js';
-import { aDecimal, entre, fechaCorta, fraseLibre, hoyISO, nuevoId, plata, siguienteDia, texto } from '../util.js';
+import { aDecimal, entre, fechaCorta, fraseLibre, hoyISO, nuevoId, plata, siguienteDia, suma, texto } from '../util.js';
 import { campoFecha, hacer, montoGrande, pieHoja, radios } from './comunes.js';
 import { hojaPagar } from './pagos.js';
 
@@ -57,6 +57,24 @@ export function hojaDeuda(id, { clase, paso = false } = {}) {
   (paso ? pasoHoja : abrirHoja)(id ? d.nombre : c.titulo, nodo);
 }
 
+/** Todos los pagos pendientes de una deuda en uno solo, como cuando haces una sola transferencia. */
+function hojaAbonoJunto(id) {
+  const d = deudaDe(estado, id);
+  const pagos = infoDeuda(estado, d).pendientes;
+  const total = suma(pagos, restoDe);
+  const enB = suma(pagos, enBolsilloDe);
+  const disponible = totales(mesDe(estado)).cuenta;
+  const fecha = campoFecha();
+  const pie = pieHoja('Listo, lo pagué', () => {
+    if (!fecha.valor()) return 'Revisa la fecha.';
+    hacer((s) => { pagos.forEach(({ id: p }) => { const it = itemDe(s, p); pagar(s, it, { monto: restoDe(it), fecha: fecha.valor() }); }); },
+      (tt) => ['Pagaste ' + plata(total) + ' de ' + d.nombre, 'Ahora debes ' + plata(Math.max(0, infoDeuda(estado, deudaDe(estado, id)).saldo)) + '. Tienes ' + plata(tt.cuenta) + ' disponibles y ' + plata(tt.libre) + ' libres.']);
+    return undefined;
+  });
+  pasoHoja('Pagué: ' + d.nombre, html`<div class="pila"><p class="medio num">${plata(total)}</p>
+    <p class=${'ayuda-txt' + (total - enB > disponible ? ' ojo' : '')}>${enB > 0 ? html`Salen <b>${plata(enB)}</b> de tus bolsillos y <b>${plata(total - enB)}</b> de tu disponible.` : 'Sale de tu disponible.'} Hoy tienes ${plata(disponible)} disponibles.</p>${fecha.nodo}${pie.nodo}</div>`);
+}
+
 /** «Pagué» desde la deuda: usa el pago que ya está en el mes, o anota uno nuevo. */
 export function hojaAbono(id) {
   const d = deudaDe(estado, id);
@@ -81,7 +99,7 @@ export function hojaAbono(id) {
   };
   if (!info.pendientes.length) { nuevo(false); return; }
   if (info.pendientes.length === 1) { hojaPagar(info.pendientes[0].id); return; }
-  abrirHoja('¿Cuál pagaste?', html`<div class="pila">${opciones(info.pendientes.map((i) => ({ icono: 'tarjeta', color: 'deuda', titulo: i.nombre, valor: plata(restoDe(i)), al: () => hojaPagar(i.id, { paso: true }) })))}
+  abrirHoja('¿Cuál pagaste?', html`<div class="pila">${opciones([{ icono: 'listo', color: 'libre', titulo: 'Todo junto', detalle: 'En un solo pago', valor: plata(suma(info.pendientes, restoDe)), al: () => hojaAbonoJunto(id) }, ...info.pendientes.map((i) => ({ icono: 'tarjeta', color: 'deuda', titulo: i.nombre, valor: plata(restoDe(i)), al: () => hojaPagar(i.id, { paso: true }) }))])}
     <button type="button" class="link" onclick=${() => nuevo(true)}>Otro abono que no está en la lista</button></div>`);
 }
 

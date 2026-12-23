@@ -62,6 +62,7 @@ export function botonCargar(texto, clase, alCargar) {
   return html`<div class="pila"><button type="button" class=${clase} onclick=${() => input.click()}>${icono('subir')}${texto}</button>${input}${error}</div>`;
 }
 export function cargarCopia(s) {
+  pref.poner('ultimo-respaldo', Date.now()); // ese archivo es tu copia
   const deshacer = reemplazar(s);
   aviso('Cargué tu copia', 'Ya está todo como lo tenías.', deshacer);
 }
