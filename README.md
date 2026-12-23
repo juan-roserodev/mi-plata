@@ -1,44 +1,77 @@
 # Mi plata
 
-App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gastas, tus deudas y tus metas de ahorro. Se instala en el celular como una app (PWA), funciona sin internet y los datos se quedan solo en tu dispositivo.
+App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gastas, tus bolsillos, tus deudas y tus metas de ahorro. Se instala en el celular como una app (PWA) y funciona sin internet.
 
-**Úsala aquí:** https://juan-roserodev.github.io/mi-plata/
+**Úsala aquí:** https://juan-roserodev.github.io/mi-plata/ (hay un ejemplo con datos inventados para mirarla sin llenar nada)
 
 ## Qué hace
 
-- **Siempre a la vista** cuánto tienes **en tu cuenta** y cuánto tienes **libre para gastar**. Los dos cambian al instante cuando marcas algo, con un aviso que dice qué pasó y la opción de deshacer.
-- **Pagos y entradas del mes:** tocas «Pagué» o «Me llegó» y todo se recalcula. Puedes cambiar valores, agregar o quitar.
-- **Gastos** del libre por categoría, con cuánto puedes gastar por semana para que te alcance.
-- **Deudas** con cuota, día de pago e interés. Bajan solas cuando marcas un pago que abona a ellas, y puedes registrar compras nuevas.
-- **Metas de ahorro** con lo ahorrado, lo que te van a dar y lo que falta.
-- **Mes nuevo:** carga tus pagos fijos, pasa lo que quedó pendiente y guarda el mes anterior en el **historial**.
-- **¿Cuadra con tu banco?:** comparas con el saldo de tu app del banco y te dice qué puede faltar por marcar.
-- **Respaldo:** descargas tus datos en un archivo y los cargas en otro dispositivo.
+- **Disponible y libre, siempre a la vista.** *Disponible* es lo que hay en la cuenta. *Libre* es lo que queda después de recibir lo que falta y pagar todo. Se tocan y muestran la cuenta línea por línea.
+- **Botón Anotar.** Pregunta «¿Qué pasó con tu plata?» y lleva al formulario: gasté, compré con la tarjeta, pagué una cuenta, me llegó plata o moví un bolsillo. Todo se puede deshacer.
+- **Gastos** con categorías, motivos rápidos y con qué se pagó (disponible, un bolsillo o la tarjeta). Si alguien va a devolver esa plata, queda anotada como entrada.
+- **Pagos y entradas** completos o por partes, con descuentos («1.000.000 menos el gimnasio») y pagos que siguen el saldo de una deuda.
+- **Bolsillos** como los del banco: meter, sacar, pasar de uno a otro y abrir uno nuevo.
+- **Tarjeta de crédito** con extracto según el día de corte, compras que quedan para el siguiente, fecha de pago y suscripciones que se cobran solas.
+- **Próximo mes:** cuánto va a quedar libre antes de que llegue el pago. Se ajusta sin tocar el mes actual y se carga con un toque.
+- **Cuadrar con el banco:** se escribe lo que dice el banco y la app explica y anota la diferencia.
+- **Metas, fechas e historial** de los meses anteriores.
+- **Copias:** en un archivo (se puede enviar por WhatsApp o Drive) y, si se configura, automática en la nube con la cuenta de Google.
 
 ## Cómo está hecha
 
-- HTML, CSS y JavaScript, sin frameworks ni dependencias.
-- PWA: `manifest.webmanifest` y un service worker (`sw.js`) para instalarla y usarla sin internet.
-- Los datos se guardan en el `localStorage` del navegador. No hay servidor ni cuentas: nada sale del dispositivo.
-- Diseño pensado primero para celular, con modo claro y oscuro automático.
+- HTML, CSS y JavaScript con módulos ES. Sin frameworks y sin paso de compilación: lo que está en el repositorio es lo que se publica.
+- PWA: `manifest.webmanifest` y un service worker (`sw.js`) que guarda la app completa para abrirla sin internet y la actualiza en segundo plano.
+- Los datos viven en el `localStorage` del dispositivo. La nube es opcional: Firebase Authentication y Cloud Firestore, y la librería solo se descarga si se usa.
+- Pensada primero para celular, con modo claro y oscuro automático.
 
 ## Estructura
 
 ```
-index.html             Pantallas de la app
-css/estilos.css        Estilos y colores (variables CSS, modo oscuro)
-js/app.js              Lógica: datos, cálculos, acciones y pantalla
-sw.js                  Service worker (funciona sin internet)
-manifest.webmanifest   Nombre, íconos y colores para instalarla
-icons/                 Íconos de la app
+index.html             Encabezado, pestañas y contenedores
+css/estilos.css        Estilos (variables CSS, un color por tema)
+js/app.js              Arranque, navegación y encabezado
+js/modelo.js           Las cuentas: solo leen el estado
+js/movimientos.js      Los cambios: pagar, gastar, mover bolsillos, empezar mes…
+js/estado.js           Guardar, cargar y deshacer
+js/nube.js             Copia automática y sincronización entre dispositivos
+js/vistas/             Las pantallas
+js/hojas/              Los formularios que suben desde abajo
+js/dom.js              Plantillas HTML seguras y campos
+firestore.rules        Cada cuenta solo puede leer y escribir lo suyo
+pruebas/               Pruebas de las cuentas y de los archivos
+sw.js                  Service worker
 ```
 
 ## Correrla en tu PC
 
-Cualquier servidor estático sirve. Por ejemplo:
+Cualquier servidor estático sirve:
 
 ```bash
 python -m http.server 8080
 ```
 
 y abres http://localhost:8080
+
+Las pruebas necesitan Node 20 o más reciente y no instalan nada:
+
+```bash
+npm test
+```
+
+## Publicar una versión nueva
+
+Sube el número de `VERSION` en `sw.js` y en `js/app.js` (tienen que ser iguales; `npm test` lo revisa). Quien ya tenga la app instalada la recibe sola la próxima vez que la abra.
+
+## Activar la nube
+
+1. Crea un proyecto en la [consola de Firebase](https://console.firebase.google.com) y registra una app web.
+2. En **Authentication**, activa el proveedor de Google y agrega el dominio donde publicas la app en *Authorized domains*.
+3. En **Firestore Database**, crea la base de datos y pega las reglas de `firestore.rules`.
+4. Copia la configuración de la app web en `js/config.js` y publica una versión nueva.
+
+Los valores de `js/config.js` son públicos por diseño; lo que protege los datos son las reglas.
+
+## Licencias de terceros
+
+- Íconos de [Lucide](https://lucide.dev) (ISC).
+- [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0), empaquetado en `js/vendor/firebase.js`.
