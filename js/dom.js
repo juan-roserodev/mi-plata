@@ -36,8 +36,6 @@ export function html(partes, ...valores) {
 /** Cambia todo el contenido de un elemento. */
 export const poner = (el, ...hijos) => { el.replaceChildren(...hijos.flatMap(aNodos)); return el; };
 
-export const boton = (texto, alTocar, clase = 'btn') => html`<button type="button" class=${clase} onclick=${alTocar}>${texto}</button>`;
-
 /* ---------- Campos ---------- */
 export const campo = (etiqueta, control, ayuda) => html`<label class="campo"><span class="campo-lab">${etiqueta}</span>${control}${control.fajo || ''}${ayuda ? html`<span class="campo-ayuda">${ayuda}</span>` : ''}</label>`;
 export const entradaTexto = (atributos = {}) => ponerAtributos(html`<input class="input" autocomplete="off">`, atributos);

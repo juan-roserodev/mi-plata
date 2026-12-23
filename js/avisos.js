@@ -35,6 +35,7 @@ export function abrirHoja(titulo, contenido) {
   pasos.push({ titulo, contenido });
   pintarPaso();
   if (!hoja().open) hoja().showModal();
+  $('#hoja-cuerpo').scrollTop = 0; // cerrada no se puede mover, y se acuerda de dónde quedó la anterior
   document.documentElement.classList.add('con-hoja');
   enfocar();
 }

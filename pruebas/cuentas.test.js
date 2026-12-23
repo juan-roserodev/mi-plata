@@ -54,24 +54,43 @@ describe('billetes', () => {
   })));
 });
 
-describe('para cuánto te alcanza al día', () => {
-  // Libre: 1.000.000 y quedan 10 días contando hoy.
-  const gasto = (valor, fecha = '2026-12-20') => V.gastar(s, { valor, categoria: 'Comida', fecha });
-  const dia = () => { const t = tot(s); return [t.alDia, t.desdeManana]; };
-  test('es tu libre repartido en los días que faltan', () => assert.deepEqual(dia(), [100000, false]));
-  test('lo que gastas hoy no lo mueve mientras quepa en lo de hoy', () => {
-    gasto(30000);
-    assert.deepEqual([...dia(), tot(s).gastadoHoy], [100000, false, 30000]);
-    gasto(70000);
-    assert.deepEqual(dia(), [100000, false]);
+describe('tu semana', () => {
+  // El mes va del lunes 30 nov al martes 29 dic. Hoy es domingo 20; libre: 1.000.000.
+  const gasto = (valor, fecha) => V.gastar(s, { valor, categoria: 'Comida', fecha });
+  const w = (dia) => M.tuSemana(M.mesDe(s), dia);
+  test('va de lunes a domingo y no se sale del mes', () => {
+    const de = (dia) => { const x = M.semanaDe(M.mesDe(s), dia); return [x.lunes, x.desde, x.hasta]; };
+    assert.deepEqual(de('2026-12-20'), ['2026-12-14', '2026-12-14', '2026-12-20']);
+    assert.deepEqual(de('2026-12-21'), ['2026-12-21', '2026-12-21', '2026-12-27']);
+    assert.deepEqual(de('2026-12-28'), ['2026-12-28', '2026-12-28', '2026-12-29']);
+    M.mesDe(s).inicio = '2026-12-02';
+    assert.deepEqual(de('2026-12-02'), ['2026-11-30', '2026-12-02', '2026-12-06']);
+    assert.deepEqual([de('2026-11-20'), de('2027-01-15')], [de('2026-12-02'), de('2026-12-29')]);
   });
-  test('si te pasas, lo que queda se reparte desde mañana', () => { gasto(190000); assert.deepEqual(dia(), [90000, true]); });
-  test('lo que gastaste ayer se reparte entre los días que faltan', () => { gasto(30000, '2026-12-19'); assert.deepEqual(dia(), [97000, false]); });
-  test('el último día es todo lo que queda, y sin libre es cero', () => {
-    fijarHoy('2026-12-29');
-    assert.deepEqual(dia(), [tot(s).libre, false]);
-    gasto(1200000, '2026-12-29');
-    assert.deepEqual(dia(), [0, false]);
+  test('todas las semanas juntas suman lo gastado en el mes', () => {
+    [['2026-11-28', 5000], ['2026-11-30', 10000], ['2026-12-06', 20000], ['2026-12-07', 40000], ['2026-12-20', 80000], ['2026-12-29', 160000], ['2027-01-02', 320000]].forEach(([f, v]) => gasto(v, f));
+    const semanas = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28'].map((d) => w(d).gastado);
+    assert.deepEqual(semanas, [35000, 40000, 80000, 0, 480000]);
+    assert.equal(semanas.reduce((a, b) => a + b), tot(s).gastado);
+  });
+  test('te alcanza para tu libre repartido en lo que falta, y no se mueve con cada gasto', () => {
+    // Del 14 al 29 son 16 días: 1.000.000 / 16 × 7.
+    assert.equal(w().alcanza, 437500);
+    gasto(100000, '2026-12-15');
+    gasto(30000, '2026-12-20');
+    assert.deepEqual([w().gastado, w().tenias, w().alcanza], [130000, 1000000, 437500]);
+    // En las que siguen hay 9 días para lo que queda.
+    assert.equal(w().despues, Math.floor(870000 / 9 * 7));
+  });
+  test('sube si te llega plata extra', () => {
+    const antes = w().alcanza;
+    V.recibir(s, V.agregarItem(s, 'entra', { nombre: 'Un turno', valor: 160000 }), { monto: 160000 });
+    assert.equal(w().alcanza, antes + 70000);
+  });
+  test('en la última semana, o si ya no queda libre, no hay nada que repartir', () => {
+    assert.equal(w('2026-12-28').alcanza, null);
+    gasto(1200000, '2026-12-20');
+    assert.equal(w().despues, null);
   });
 });
 

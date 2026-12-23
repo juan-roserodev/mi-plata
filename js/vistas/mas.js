@@ -7,7 +7,7 @@ import { fechaCorta, fechaHablada, hoyISO, mayuscula, minuscula, plata, plural, 
 import { hojaFecha, hojaFechasMes, hojaFijo } from '../hojas/mes.js';
 import { instalable, instalada, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
-import { filasPorCategoria } from './gastos.js';
+import { filasPorCategoria } from '../hojas/gastos.js';
 
 /* ---------- Menú ---------- */
 const libresDespues = (v) => (v < 0 ? 'Te faltarían ' + plata(-v) : 'Te quedarían ' + plata(v) + ' libres');
@@ -135,6 +135,7 @@ const CASOS = [
   ['Pagué algo de mi lista', [paso`En ${'Pagos'} toca ${'Pagué'}. Si pagaste solo una parte, escribe esa parte.`, paso`Si la plata estaba en un bolsillo, sale de ahí primero.`]],
   ['Compré con la tarjeta de crédito', [paso`Toca ${'Anotar'} y luego ${'Compré con la tarjeta de crédito'}.`, paso`Suma a lo que debes y no toca tu disponible. En ${'Deudas'} ves cuánto es el extracto y qué queda para el siguiente.`, paso`Si alguien te va a devolver una parte, prende ${'Alguien me lo devuelve'}.`]],
   ['Guardé plata en un bolsillo', [paso`Si es para un pago de tu lista, toca ${'Bolsillo'} en ese pago.`, paso`Si es para otra cosa, ve a ${'Bolsillos'} y toca ${'Bolsillo nuevo'}.`]],
+  ['Quiero saber en qué se me va la plata', [paso`En ${'Inicio'} toca lo que has gastado esta semana: ves cada día, en qué se fue y las semanas anteriores.`, paso`En ${'Gastos'} está todo el mes por categoría y uno por uno.`]],
   ['Quiero gastar menos en algo', [paso`En ${'Gastos'} toca la categoría y luego ${'Ponerle un tope'}: lo máximo que quieres gastar en eso al mes.`, paso`Su semáforo te dice cómo vas: ${'verde'}, vas bien; ${'amarillo'}, vas rápido; ${'rojo'}, te pasaste. También te avisa cuando estás anotando un gasto.`]],
   ['Saqué plata de un bolsillo para otra cosa', [paso`En ${'Bolsillos'} toca ${'Sacar'} y escoge ${'La gasté en otra cosa'}.`, paso`Sale de tu libre y el bolsillo te muestra cuánto le falta para completarse.`]],
   ['Un pago es «tanto menos esto y esto»', [paso`Toca el nombre del pago y luego ${'Descontarle algo'}.`, paso`Escribe cada descuento con su valor: la app hace la resta y te deja ver de dónde sale.`]],

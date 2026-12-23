@@ -254,7 +254,7 @@ body[data-vista="inicio"] .vistas { padding-bottom: calc(var(--pie) + 16px + env
 .sub { font-size: .92rem; color: var(--tinta-2); }
 .sub b { color: var(--tinta); }
 .ceja { font-size: .95rem; color: var(--tinta-2); }
-.grande, .medio, .hoy-val { font-weight: 800; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.grande, .medio, .semana-val { font-weight: 800; font-stretch: 112%; font-variant-numeric: tabular-nums; }
 .grande { font-size: clamp(2.3rem, 11.8vw, 2.85rem); line-height: 1.08; letter-spacing: -.02em; }
 .grande small { font-size: 1rem; font-weight: 500; font-stretch: 100%; letter-spacing: 0; color: var(--tinta-2); margin-left: 7px; }
 .medio { font-size: 2rem; line-height: 1.12; letter-spacing: -.01em; }
@@ -293,13 +293,12 @@ body[data-vista="inicio"] .vistas { padding-bottom: calc(var(--pie) + 16px + env
 /* Un dato con su semáforo a la derecha */
 .con-luz { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .sin-borde { padding: 0; border: 0; background: none; text-align: left; }
-/* Para cuánto te alcanza y los cuatro botones */
-.hoy { display: flex; flex-direction: column; min-width: 0; color: var(--tinta-2); font-size: .95rem; }
-.hoy-lab { display: flex; align-items: center; gap: 5px; }
-.hoy-lab .ico { width: 16px; height: 16px; }
-.hoy-val { color: var(--tinta); font-size: 1.9rem; line-height: 1.14; }
-.hoy-val small, .medio small { font-size: 1rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--tinta-2); }
-.hoy-nota { font-size: .92rem; color: var(--tinta-2); }
+/* Tu semana y los cuatro botones */
+.semana { display: flex; flex-direction: column; min-width: 0; color: var(--tinta-2); font-size: .95rem; }
+.semana-lab { display: flex; align-items: center; gap: 4px; }
+.semana-lab .ico { width: 16px; height: 16px; stroke-width: 2.6; }
+.semana-val { color: var(--tinta); font-size: 1.9rem; line-height: 1.14; }
+.semana > :last-child { font-size: .92rem; }
 .acciones { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 8px; margin: 0 -6px; }
 .acciones .btn { min-height: 58px; padding: 0; font-size: .92rem; }
 .acciones .btn:first-child { font-size: 1.08rem; }
@@ -510,6 +509,25 @@ section.pila:has(> .menu) { gap: 4px; }
 .mazo b { font-size: .8rem; padding-left: 3px; }
 .dias { display: flex; flex-direction: column; gap: 24px; }
 
+/* Tu semana: un día por columna */
+.tu-semana { min-height: 72dvh; }
+.semanas { display: flex; align-items: center; justify-content: space-between; margin: 0 -10px; }
+.semanas p { display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.semanas span { font-size: .92rem; color: var(--tinta-2); }
+.semanas .ico-btn:disabled { opacity: .3; cursor: default; }
+.columnas { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0 -4px; }
+.columna { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 0 7px; border: 0; border-radius: 10px; background: none; }
+.columna:disabled { cursor: default; }
+.columna[aria-pressed="true"] { background: var(--suave); }
+.columna-val { height: 1.4em; font-size: .75rem; letter-spacing: -.01em; font-weight: 700; white-space: nowrap; }
+.columna-billetes { display: flex; flex-direction: column-reverse; gap: 2px; width: 74%; height: 104px; border-bottom: 1.5px solid var(--raya-2); }
+.vacias .columna-billetes { height: 8px; }
+.columna-billetes i { flex: 0 1 auto; min-height: 4px; border-radius: 3px; background: var(--billete); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+.columna-dia { display: flex; flex-direction: column; align-items: center; margin-top: 5px; font-size: .78rem; line-height: 1.25; color: var(--tinta-2); }
+.columna-dia b { font-size: .95rem; color: var(--tinta); }
+.columna:disabled .columna-dia b { font-weight: 500; color: var(--tinta-2); }
+.columna.hoy-dia .columna-dia b { min-width: 26px; border-radius: 6px; background: var(--boton); color: var(--boton-txt); }
+
 /* Barras del historial */
 .cat-barras { display: flex; flex-direction: column; }
 .cat-barra { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 42px; border-bottom: 1px solid var(--raya); }
@@ -667,7 +685,7 @@ body.sin-datos .aviso { bottom: calc(20px + env(safe-area-inset-bottom)); }
   body[data-vista="inicio"] .ranuras { margin-top: 8px; padding-top: 9px; }
   .ranuras .kpi-delta { padding: 2px 6px; font-size: .74rem; }
   .pila-billetes .billete { height: 170px; }
-  .hoy-val { font-size: 1.7rem; }
+  .semana-val { font-size: 1.7rem; }
   .semaforo.grande { --luz: 15.5px; }
   .acciones .btn { min-height: 48px; }
   .casilla { padding-block: 6px 7px; }

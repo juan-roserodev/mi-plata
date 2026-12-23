@@ -1,13 +1,14 @@
-/* Mi plata — Inicio: un resumen que cabe en la pantalla. Debajo de la billetera, para cuánto te alcanza
-   al día, lo que necesita tu atención y el mes en cuatro números. El detalle está en cada pantalla. */
-import { agenda, armarPlan, cobrosPorConfirmar, infoDeuda, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
+/* Mi plata — Inicio: un resumen que cabe en la pantalla. Debajo de la billetera, lo que llevas
+   gastado esta semana, lo que necesita tu atención y el mes en cuatro números. El detalle está en cada pantalla. */
+import { agenda, armarPlan, cobrosPorConfirmar, infoDeuda, mesDe, semaforoDelMes, semaforosDe, totales, tuSemana } from '../modelo.js';
 import { html } from '../dom.js';
 import { estado, pref } from '../estado.js';
 import { icono } from '../iconos.js';
-import { diasEntre, fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, sinMonedas, sumarDias } from '../util.js';
+import { diasEntre, fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, redondo, sumarDias } from '../util.js';
 import { hojaGasto, hojaMeLlego, hojaMoviBolsillo, hojaPague } from '../hojas/anotar.js';
 import { hojaConfirmarCobro } from '../hojas/deudas.js';
-import { hojaComoVas } from '../hojas/topes.js';
+import { hojaSemana } from '../hojas/gastos.js';
+import { hojaSemaforo } from '../hojas/topes.js';
 import { instalable, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
 import { diasSinRespaldo } from '../respaldo.js';
@@ -19,23 +20,27 @@ export function vistaInicio() {
   const s = estado;
   const mes = mesDe(s);
   const t = totales(mes);
-  return [tuDia(t, mes), botones(), avisos(s, mes), resumen(s, mes, t)];
+  return [semana(t, mes), botones(), avisos(s, mes), resumen(s, mes, t)];
 }
 
-/* ---------- Para cuánto te alcanza ---------- */
-/** Todo el renglón se toca y explica de dónde sale. */
-function tuDia(t, mes) {
-  if (!t.entra && !t.sale && !t.gastado) return html`<p class="hoy-nota">Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p>`;
-  const { color } = semaforoDelMes(mes);
-  const valor = sinMonedas(t.alDia);
-  const con = (texto, dice) => html`<button type="button" class="con-luz sin-borde" onclick=${hojaComoVas}><span class="hoy">${texto}</span>${semaforoGrande(color, dice)}</button>`;
-  if (t.libreMes <= 0) return con('Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.', 'No alcanza');
-  if (t.libre < 0) return con('Gastaste ' + plata(-t.libre) + ' más de lo que tenías libre. Eso se descuenta de tu próximo mes.');
-  if (!valor) return con(t.libre > 0 ? 'Casi no te queda libre: solo monedas.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.', 'Se acabó');
-  const hoy = plata(t.gastadoHoy);
-  const nota = t.desdeManana ? 'Hoy ya gastaste ' + hoy : t.gastadoHoy ? 'Hoy llevas ' + hoy : t.dias > 1 ? 'hasta el ' + fechaCorta(mes.fin) : 'y mañana empieza otro mes';
-  return con([html`<span class="hoy-lab">${t.desdeManana ? 'Desde mañana tienes' : 'Te alcanza para'}${icono('info')}</span>`,
-    html`<span class="hoy-val num">${plata(valor)} <small>${t.dias > 1 ? 'al día' : 'hoy'}</small></span>`, html`<span class="hoy-nota">${nota}</span>`]);
+/* ---------- Tu semana ---------- */
+/** Lo que llevas gastado, y al lado el semáforo del mes. Los dos se tocan y explican lo suyo. */
+function semana(t, mes) {
+  if (!t.entra && !t.sale && !t.gastado) return html`<p class="ayuda-txt">Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p>`;
+  const w = tuSemana(mes);
+  return html`<section class="con-luz"><button type="button" class="sin-borde semana" onclick=${hojaSemana}>
+      <span class="semana-lab">${hoyISO() > mes.fin ? 'La última semana gastaste' : 'Esta semana has gastado'}${icono('siguiente')}</span><span class="semana-val num">${plata(w.gastado)}</span><span>${comoVa(t, w, mes)}</span></button>
+    <button type="button" class="sin-borde" onclick=${hojaSemaforo}>${semaforoGrande(semaforoDelMes(mes).color, t.libreMes <= 0 ? 'No alcanza' : t.libre === 0 ? 'Se acabó' : undefined)}</button></section>`;
+}
+/** Para cuánto te alcanza, como referencia. */
+function comoVa(t, w, mes) {
+  if (t.libreMes <= 0) return 'Este mes sale más de lo que entra';
+  if (t.libre < 0) return 'Te pasaste ' + plata(-t.libre) + ' de tu libre';
+  if (t.libre === 0) return 'Ya usaste todo tu libre';
+  const queda = hoyISO() > mes.fin ? 'Te quedaron ' + plata(t.libre) : 'Te quedan ' + plata(t.libre) + ' este mes';
+  if (!w.alcanza) return queda;
+  if (w.gastado <= w.alcanza) return 'Te alcanza para unos ' + plata(redondo(w.alcanza));
+  return w.despues ? 'Para las otras, unos ' + plata(redondo(w.despues)) : queda;
 }
 
 const botones = () => html`<nav class="acciones" aria-label="Anotar">
@@ -80,7 +85,7 @@ function resumen(s, mes, t) {
   return html`<nav class="casillas" aria-label="Tu mes">
     ${casilla('pagos', 'Te falta pagar', plata(t.porPagar), t.nPorSeparar ? plural(t.nPorSeparar, 'pago', 'pagos') : t.nSale ? 'Todo listo' : 'Agrega tus pagos')}
     ${casilla('entradas', 'Te falta recibir', plata(t.porRecibir), t.nPorRecibir ? plural(t.nPorRecibir, 'entrada', 'entradas') : t.nEntra ? 'Ya te llegó todo' : 'Agrega lo que esperas')}
-    ${casilla('gastos', 'Has gastado', plata(t.gastado), comoVanLosTopes(s, mes, t.gastado > 0))}
+    ${casilla('gastos', 'Gastos del mes', plata(t.gastado), comoVanLosTopes(s, mes, t.gastado > 0))}
     ${casilla('proximo', 'Tu próximo mes', p ? plata(p.libre) : '—', !p ? 'Agrega tus pagos fijos' : p.libre < 0 ? 'No te alcanzaría' : 'Te quedarían libres')}</nav>`;
 }
 

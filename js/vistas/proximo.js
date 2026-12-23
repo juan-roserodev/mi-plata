@@ -4,7 +4,7 @@ import { cambiar, estado } from '../estado.js';
 import { icono } from '../iconos.js';
 import { armarPlan, NOMBRE_SALDO, nombreBolsillo } from '../modelo.js';
 import { cambiarPlan } from '../movimientos.js';
-import { fechaCorta, hoyISO, plata, plural } from '../util.js';
+import { fechaCorta, hoyISO, plata, redondo } from '../util.js';
 import { hojaEmpezarMes, hojaPlanDeuda, hojaPlanExtra, hojaPlanFijo } from '../hojas/mes.js';
 
 export function vistaProximo() {
@@ -22,7 +22,7 @@ export function vistaProximo() {
         <div><dt><span class="op">−</span>Sale</dt><dd>${plata(p.sale)}</dd></div>
         ${p.ahorro ? html`<div><dt><span class="op">−</span>Ahorras</dt><dd>${plata(p.ahorro)}</dd></div>` : ''}
         <div class="total"><dt><span class="op">=</span>Te queda libre</dt><dd>${plata(p.libre)}</dd></div></dl>
-      ${p.libre > 0 ? html`<p class="ayuda-txt">Son unos <b>${plata(Math.floor(p.libre / p.dias))}</b> al día durante ${plural(p.dias, 'día', 'días')}.</p>` : html`<p class="ayuda-txt ojo">Sale más de lo que entra: baja algún pago, ahorra menos o paga la tarjeta por partes.</p>`}</section>`,
+      ${p.libre > 0 ? html`<p class="ayuda-txt">Son unos <b>${plata(redondo(p.libre / p.dias * 7))}</b> por semana.</p>` : html`<p class="ayuda-txt ojo">Sale más de lo que entra: baja algún pago, ahorra menos o paga la tarjeta por partes.</p>`}</section>`,
     html`<section class="card">${titulo('Lo que te entra')}<div>
       ${p.saldo ? html`<div class="plan-fila"><span></span><span class="linea-txt"><b>${NOMBRE_SALDO}</b><span>${p.saldo < 0 ? 'Lo que te pasaste este mes' : 'Según tu disponible de hoy'}</span></span><span class="linea-val">${plata(p.saldo)}</span></div>` : ''}
       ${de('entra').map(fila)}</div>

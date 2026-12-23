@@ -7,20 +7,14 @@ import { icono } from '../iconos.js';
 import { gastadoAntes, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
 import { ponerTope } from '../movimientos.js';
 import { comparacion, fraseTope, leyenda, semaforito } from '../semaforos.js';
-import { plata, sinMonedas, suma } from '../util.js';
+import { plata, suma } from '../util.js';
 import { hacer, montoGrande, pieHoja } from './comunes.js';
 
-/** De dónde sale lo que te alcanza al día y qué dice el semáforo. */
-export function hojaComoVas() {
-  const mes = mesDe(estado);
-  const t = totales(mes);
-  const x = semaforoDelMes(mes);
-  const dias = t.desdeManana ? t.dias - 1 : t.dias;
-  const queda = t.desdeManana ? t.libre : t.libre + t.gastadoHoy;
-  pasoHoja('¿Cómo vas este mes?', html`<div class="pila">
-    ${t.alDia > 0 && dias > 1 ? html`<div class="bloque"><p class="medio num">${plata(sinMonedas(t.alDia))} <small>al día</small></p>
-      <p class="ayuda-txt">Son ${t.desdeManana || !t.gastadoHoy ? 'tus' : 'los'} <b>${plata(queda)}</b> libres ${t.desdeManana || !t.gastadoHoy ? '' : 'con los que empezaste hoy, '}repartidos en los <b>${dias} días</b> que faltan${t.desdeManana ? ' desde mañana' : ''}. Es una guía, no un límite: si un día gastas más, a los demás les toca un poco menos.</p></div>` : ''}
-    <div class="bloque"><p class="ayuda-txt">${x.tope > 0 ? 'El semáforo compara lo que has gastado con lo que ha pasado del mes.' : 'Este mes sale más de lo que entra: por eso el semáforo está en rojo.'}</p>
+/** Tocar el semáforo del mes: qué compara y qué dice cada color. */
+export function hojaSemaforo() {
+  const x = semaforoDelMes(mesDe(estado));
+  pasoHoja('¿Qué dice el semáforo?', html`<div class="pila">
+    <div class="bloque"><p class="ayuda-txt">${x.tope > 0 ? 'Compara lo que has gastado con lo que ha pasado del mes. Un día de mucho gasto no lo cambia si los demás gastas menos.' : 'Este mes sale más de lo que entra: por eso está en rojo.'}</p>
       ${x.tope > 0 ? comparacion(x, 'de tu libre') : ''}</div>
     ${leyenda(x.tope > 0 && x.color)}
     <button type="button" class="btn sec" onclick=${hojaElegirTope}>Ponerle uno a una categoría</button></div>`);

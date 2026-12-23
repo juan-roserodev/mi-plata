@@ -27,8 +27,10 @@ export const aDecimal = (s) => {
   return Number.isFinite(n) ? n : 0;
 };
 export const entero = (v) => Math.round(Number(v) || 0);
-/** Hacia abajo, a la centena: 21.108 → 21.100. */
-export const sinMonedas = (v) => Math.floor(v / 100) * 100;
+/** Hacia abajo, para decir «unos…»: 147.761 → 147.000. */
+export const redondo = (v) => { const paso = v >= 20000 ? 1000 : 100; return Math.floor(v / paso) * paso; };
+/** En corto, para donde no cabe entero: 68 mil, 1,2 M. */
+export const plataCorta = (v) => (oculta ? '•••' : v >= 1e6 ? (Math.floor(v / 1e5) / 10).toLocaleString('es-CO') + ' M' : v >= 1000 ? Math.round(v / 1000) + ' mil' : miles(v));
 export const suma = (xs, f = (x) => x) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 export const entre = (v, min, max) => Math.max(min, Math.min(max, v));
 
@@ -87,6 +89,9 @@ export const nombreDeMes = (inicio) => 'Pago de ' + MESES_LARGOS[aFecha(inicio).
 
 export const fechaCorta = (iso) => (isoValido(iso) ? aFecha(iso).getDate() + ' ' + MESES[aFecha(iso).getMonth()] : '');
 export const fechaConAnio = (iso) => (isoValido(iso) ? fechaCorta(iso) + ' ' + aFecha(iso).getFullYear() : '');
+/** «21 a 27 dic» o «28 dic a 3 ene». */
+export const rango = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? diaDe(a) : fechaCorta(a)) + ' a ' + fechaCorta(b);
+export const diaCorto = (iso) => DIAS[aFecha(iso).getDay()];
 /** «Hoy», «Ayer», «Mañana» o «lun 21 dic». */
 export function fechaHablada(iso, hoy = hoyISO()) {
   if (!isoValido(iso)) return '';

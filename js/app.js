@@ -198,7 +198,7 @@ document.addEventListener('nube', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoyISO() && !hojaAbierta()) pintarTodo(false); });
 
 /* ---------- Versiones nuevas ---------- */
-const VERSION = 'mi-plata-v18'; // la misma de sw.js
+const VERSION = 'mi-plata-v19'; // la misma de sw.js
 const activada = (sw) => new Promise((listo) => { const ver = () => { if (sw.state === 'activated') listo(); }; sw.addEventListener('statechange', ver); ver(); });
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;

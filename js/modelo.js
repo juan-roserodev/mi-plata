@@ -3,7 +3,7 @@
    Los cambios están en movimientos.js. */
 import {
   anteriorDia, copiar, diaDe, diasEntre, entero, entre, finDeCiclo, hoyISO, isoValido, lista,
-  nombreDeMes, siguienteDia, sinTildes, suma, sumarDias, texto, aFecha, nuevoId,
+  nombreDeMes, siguienteDia, suma, sumarDias, texto, aFecha, nuevoId,
 } from './util.js';
 
 /* =========================================================
@@ -227,7 +227,7 @@ export function bolsillosDe(mes) {
   return [...mapa.values()].sort((a, b) => a.orden - b.orden);
 }
 
-export function totales(mes, hoy = hoyISO()) {
+export function totales(mes) {
   const t = {
     recibido: 0, porRecibir: 0, entra: 0, nEntra: 0, nPorRecibir: 0,
     pagado: 0, porPagar: 0, bolsillos: 0, sale: 0, nSale: 0, nPagados: 0, nPorSeparar: 0,
@@ -252,14 +252,6 @@ export function totales(mes, hoy = hoyISO()) {
   // Libre: lo que te queda cuando entre todo lo que falta y salga todo lo que falta.
   t.libreMes = t.entra - t.sale;
   t.libre = t.libreMes - t.gastado;
-  const desde = hoy > mes.inicio ? hoy : mes.inicio;
-  t.dias = Math.max(0, diasEntre(desde, mes.fin) + 1);
-  // Al día: tu libre repartido en los días que faltan, contando hoy. Lo que gastas hoy no lo mueve mientras
-  // quepa en la parte de hoy; si te pasas, lo que queda se reparte desde mañana.
-  t.gastadoHoy = suma(mes.gastos.filter((g) => g.fecha === hoy), (g) => g.valor);
-  const parte = Math.floor((t.libre + t.gastadoHoy) / Math.max(1, t.dias));
-  t.desdeManana = t.dias > 1 && t.gastadoHoy > parte;
-  t.alDia = Math.max(0, t.desdeManana ? Math.floor(t.libre / (t.dias - 1)) : t.dias > 1 ? parte : t.libre);
   return t;
 }
 
@@ -357,6 +349,29 @@ export function porCategoria(gastos) {
 }
 
 /* =========================================================
+   Tu semana
+   ========================================================= */
+/** La semana de ese día, de lunes a domingo y sin salirse del mes. */
+export function semanaDe(mes, dia = hoyISO()) {
+  const d = dia < mes.inicio ? mes.inicio : dia > mes.fin ? mes.fin : dia;
+  const lunes = sumarDias(d, -((aFecha(d).getDay() + 6) % 7));
+  const domingo = sumarDias(lunes, 6);
+  return { lunes, desde: lunes > mes.inicio ? lunes : mes.inicio, hasta: domingo < mes.fin ? domingo : mes.fin };
+}
+/** Lo que anotaste con fecha de antes o de después del mes cuenta en su primera o en su última semana. */
+export const enSemana = (mes, w, fecha) => (fecha >= w.desde || w.desde === mes.inicio) && (fecha <= w.hasta || w.hasta === mes.fin);
+/** Lo que gastaste de tu libre en la semana de ese día y para cuánto te alcanza por semana: el libre que tenías al
+    empezarla, repartido en lo que faltaba del mes. Así no se mueve con cada gasto, y sube si te llega plata.
+    despues: para cuánto te alcanza en las que siguen. Son null si queda menos de una semana. */
+export function tuSemana(mes, dia = hoyISO()) {
+  const w = semanaDe(mes, dia);
+  const { libre } = totales(mes);
+  const gastado = suma(mes.gastos.filter((g) => enSemana(mes, w, g.fecha)), (g) => g.valor);
+  const porSemana = (v, dias) => (v > 0 && dias > 7 ? Math.floor(v / dias * 7) : null);
+  return { ...w, gastado, tenias: libre + gastado, alcanza: porSemana(libre + gastado, diasEntre(w.desde, mes.fin) + 1), despues: porSemana(libre, diasEntre(w.hasta, mes.fin)) };
+}
+
+/* =========================================================
    Semáforos
    ========================================================= */
 /** Cómo vas con un tope. Rojo: te pasaste. Amarillo: a este paso no te alcanza para todo el mes, porque
@@ -370,7 +385,7 @@ export function semaforo(gastado, tope, mes, hoy = hoyISO()) {
 }
 /** El semáforo de todo tu libre: lo que has gastado de lo que tenías para el mes. */
 export function semaforoDelMes(mes, hoy = hoyISO()) {
-  const t = totales(mes, hoy);
+  const t = totales(mes);
   return semaforo(t.gastado, t.libreMes, mes, hoy);
 }
 /** Uno por cada categoría con tope, primero los que necesitan atención. Cuenta todo lo gastado en ella: de tu
@@ -445,7 +460,7 @@ function bolsasDeDeuda(pendientes, valor) {
     Cada fila trae `neto`: cuánto le suma o le resta a tu libre. */
 export function armarPlan(s, hoy = hoyISO()) {
   const mes = mesDe(s);
-  const t = totales(mes, hoy);
+  const t = totales(mes);
   const p = s.plan || planLimpio();
   const inicio = sumarDias(mes.fin, 1);
   const fin = p.fin && p.fin > inicio ? p.fin : finDeCiclo(inicio, s.diaCiclo);
@@ -531,7 +546,7 @@ export function armarPlan(s, hoy = hoyISO()) {
 export function compararBanco(s, banco, vuelven = {}, hoy = hoyISO()) {
   const mes = mesDe(s);
   const difs = [];
-  let esperado = totales(mes, hoy).cuenta;
+  let esperado = totales(mes).cuenta;
   const app = esperado;
   bolsillosDe(mes).forEach((b) => {
     const v = (banco.bolsillos || {})[b.nombre];
@@ -568,5 +583,3 @@ export function pistasDe(s, dif) {
     ...items.filter((i) => i.tipo === 'sale' && i.hecho && i.valor === dif).map((i) => 'marcaste «' + i.nombre + '» como pagado y todavía no ha salido'),
   ];
 }
-
-export const parecidos = (a, b) => sinTildes(a).includes(sinTildes(b)) || sinTildes(b).includes(sinTildes(a));
