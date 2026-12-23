@@ -202,12 +202,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && di
 
 /* ---------- Versiones nuevas ---------- */
 const VERSION = 'mi-plata-v16'; // la misma de sw.js
+const activada = (sw) => new Promise((listo) => { const ver = () => { if (sw.state === 'activated') listo(); }; sw.addEventListener('statechange', ver); ver(); });
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   const primeraVez = !navigator.serviceWorker.controller;
   const abierta = Date.now();
   navigator.serviceWorker.addEventListener('controllerchange', async () => {
-    if (primeraVez || (await caches.keys()).includes(VERSION)) return; // esta página ya es la nueva
+    // Cuando termina de activarse ya borró los archivos de la anterior: si los de esta página siguen, es la nueva.
+    await activada(navigator.serviceWorker.controller);
+    if (primeraVez || (await caches.keys()).includes(VERSION)) return;
     // Recién abierta y sin nada a medio escribir: se recarga sola. Si no, avisa.
     if (Date.now() - abierta < 6000 && !hojaAbierta() && vista !== 'cuadrar') location.reload();
     else aviso('Hay una versión nueva de Mi plata', 'Se activa la próxima vez que la abras.');
