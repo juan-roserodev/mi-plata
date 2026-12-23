@@ -24,13 +24,15 @@ export function vistaInicio() {
 
 /* ---------- Hoy ---------- */
 function tuDia(t, mes) {
+  if (!t.entra && !t.sale && !t.gastado) return html`<section class="hoy"><p>Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p></section>`;
   if (t.libre <= 0) return html`<section class="hoy"><p>${t.libre < 0 ? 'Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.'}</p></section>`;
   const cien = (v) => Math.floor(v / 100) * 100;
   const hoy = cien(t.hoy);
   const manana = cien(t.libre / Math.max(1, t.dias - 1));
+  if (hoy <= 0 && manana <= 0) return html`<section class="hoy"><p>Casi no te queda libre: solo monedas.</p></section>`;
   const [antes, valor, luego] = hoy > 0
-    ? ['Hoy puedes gastar', hoy, t.gastadoHoy ? 'Ya llevas ' + plata(t.gastadoHoy) : t.dias > 1 ? 'y lo mismo cada día hasta el ' + fechaCorta(mes.fin) : '']
-    : ['Hoy ya gastaste tu parte', manana, 'es lo que te alcanza al día desde mañana'];
+    ? ['Hoy puedes gastar', hoy, t.gastadoHoy ? 'Ya llevas ' + plata(t.gastadoHoy) : t.dias > 1 ? 'cada día hasta el ' + fechaCorta(mes.fin) : '']
+    : ['Desde mañana puedes gastar', manana, 'al día. Lo de hoy ya lo gastaste.'];
   return html`<section class="hoy"><div><p>${antes}</p><p class="hoy-val num">${plata(valor)}</p>${luego ? html`<p class="hoy-nota">${luego}</p>` : ''}</div>${abanico(valor)}</section>`;
 }
 
@@ -88,7 +90,7 @@ function proximoMes(s) {
   if (!s.fijos.length && !s.plan) return html`<section class="card">${titulo('Tu próximo mes')}<p class="ayuda-txt">Anota lo que se repite cada mes (tu salario, el arriendo, las suscripciones) y te digo cuánto te va a quedar libre.</p><button type="button" class="btn sec sm" data-go="fijos">Agregar mis fijos</button></section>`;
   const p = armarPlan(s);
   return html`<section class="card">${titulo('Tu próximo mes', verTodo('proximo', 'Ver y ajustar'))}
-    <div class="hoy"><div><p>Te quedarían libres</p><p class=${'hoy-val num' + (p.libre < 0 ? ' neg' : '')}>${plata(p.libre)}</p><p class="hoy-nota">del ${fechaCorta(p.inicio)} al ${fechaCorta(p.fin)}</p></div>${p.libre > 0 ? abanico(p.libre) : ''}</div></section>`;
+    <div class="hoy"><div><p>${p.libre < 0 ? 'Te faltarían' : 'Te quedarían libres'}</p><p class=${'hoy-val num' + (p.libre < 0 ? ' neg' : '')}>${plata(Math.abs(p.libre))}</p><p class="hoy-nota">del ${fechaCorta(p.inicio)} al ${fechaCorta(p.fin)}</p></div>${p.libre > 0 ? abanico(p.libre) : ''}</div></section>`;
 }
 
 function tusBolsillos(mes, t) {

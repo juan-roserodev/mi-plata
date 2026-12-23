@@ -1,15 +1,29 @@
 /* Mi plata — hojas de los bolsillos: meter, sacar, pasar y abrir uno nuevo. */
 import { abrirHoja, pasoHoja } from '../avisos.js';
 import { CATEGORIAS } from '../categorias.js';
-import { alEnter, campo, entradaTexto, html, poner, selector, valorDe } from '../dom.js';
+import { alEnter, barra, campo, entradaTexto, html, poner, selector, valorDe } from '../dom.js';
 import { estado } from '../estado.js';
-import { bolsillosDe, enBolsilloDe, mesDe, totales } from '../modelo.js';
+import { bolsillosDe, enBolsilloDe, mesDe, porSepararDe, totales } from '../modelo.js';
 import { gastar, meterEn, pagar, pasarEntre, sacarDe } from '../movimientos.js';
-import { fraseLibre, plata, texto } from '../util.js';
+import { fraseLibre, plata, suma, texto } from '../util.js';
 import { hacer, mismoBolsillo, montoGrande, opcionesBolsillos, pieHoja, radios } from './comunes.js';
 
 const bolsillo = (nombre) => bolsillosDe(mesDe(estado)).find((b) => b.nombre === nombre);
 const resumen = (nombre, t) => { const b = bolsillo(nombre); return (b ? nombre + ': ' + plata(b.total) : nombre + ' quedó vacío') + ' · Disponible: ' + plata(t.cuenta) + '.'; };
+
+/** Tocar un bolsillo: cuánto tiene, para qué es y qué hacer con él. */
+export function hojaBolsillo(nombre) {
+  const b = bolsillo(nombre);
+  if (!b) return;
+  const pagos = b.items.filter((i) => !i.apartado);
+  const apartado = suma(b.items.filter((i) => i.apartado), enBolsilloDe);
+  abrirHoja(b.nombre, html`<div class="pila">
+    <div><p class="medio num">${plata(b.total)}</p><p class="ceja">${b.falta > 0 ? 'Le faltan ' + plata(b.falta) + ' para completar ' + plata(b.total + b.falta) : 'Está completo'}</p></div>
+    ${b.falta > 0 ? barra([[b.total, 'c-bolsillo', 'Guardado']], b.total + b.falta) : ''}
+    ${pagos.length || apartado ? html`<div class="lista">${pagos.map((i) => html`<div class="linea sin-ico"><span class="linea-txt"><b>${i.nombre}</b><span>${porSepararDe(i) > 0 ? 'Le faltan ' + plata(porSepararDe(i)) : 'Completo'}</span></span><span class="linea-val">${plata(enBolsilloDe(i))}</span></div>`)}
+      ${apartado ? html`<div class="linea sin-ico"><span class="linea-txt"><b>Apartado</b><span>No cuenta en tu libre hasta que lo saques</span></span><span class="linea-val">${plata(apartado)}</span></div>` : ''}</div>` : ''}
+    <div class="hoja-ok"><div class="btns"><button type="button" class="btn" onclick=${() => hojaMeter(b.nombre, { paso: true })}>Meter</button>${b.total > 0 ? html`<button type="button" class="btn sec" onclick=${() => hojaSacar(b.nombre, { paso: true })}>Sacar</button>` : ''}</div></div></div>`);
+}
 
 /** Meter plata en un bolsillo que ya existe. Sin nombre, primero pregunta cuál. */
 export function hojaMeter(nombre, { paso = false } = {}) {
@@ -35,7 +49,7 @@ export function hojaMeter(nombre, { paso = false } = {}) {
     const b = destino();
     sel = selector([['libre', 'Mi disponible (' + plata(t.cuenta) + ')'], ...opcionesBolsillos((x) => x.total > 0 && x.nombre !== b.nombre)], 'libre', revisar);
     poner(desde, campo('¿De dónde salió?', sel));
-    monto.value = b.falta ? montoGrande(b.falta).value : '';
+    monto.cambiar(b.falta);
     revisar();
   }
   cambiarBolsillo();
@@ -67,7 +81,7 @@ export function hojaSacar(nombre, { paso = false } = {}) {
     const b = origen();
     const otros = bolsillosDe(mesDe(estado)).filter((x) => x.nombre !== b.nombre);
     const pagos = b.items.filter((i) => enBolsilloDe(i) > 0 && !i.apartado);
-    monto.value = montoGrande(b.total).value;
+    monto.cambiar(b.total);
     para = radios('para', [
       ...pagos.map((i) => ['pago:' + i.id, 'Pagué ' + i.nombre, pagos.length > 1 ? 'Ahí tenías ' + plata(enBolsilloDe(i)) : 'Era para eso. No toca tu libre.']),
       ['disponible', 'Volvió a mi disponible', 'La saqué pero no la gasté'],

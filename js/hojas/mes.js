@@ -97,7 +97,7 @@ export function hojaEmpezarMes() {
   const pista = html`<p class="ayuda-txt"></p>`;
   function revisar() {
     const debe = esperado();
-    if (!tocado) banco.value = entradaPlata(Math.max(0, debe)).value;
+    if (!tocado) banco.cambiar(debe);
     const dif = valorDe(banco) - debe;
     const pistas = dif ? pistasDe(estado, dif) : [];
     pista.classList.toggle('ojo', dif !== 0);

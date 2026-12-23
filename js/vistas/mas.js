@@ -2,14 +2,15 @@
 import { comoSeUsa, html, paso, titulo, vacio, volverA } from '../dom.js';
 import { estado } from '../estado.js';
 import { icono } from '../iconos.js';
-import { agenda, armarPlan, bolsillosDe, deudaDe, gastosDe, infoDeuda, infoMeta, mesDe, metaDe, porCategoria, totales } from '../modelo.js';
+import { agenda, armarPlan, bolsillosDe, deudaDe, gastosDe, infoDeuda, infoMeta, mesDe, metaDe, totales } from '../modelo.js';
 import { fechaCorta, fechaHablada, hoyISO, plata, plural, suma } from '../util.js';
 import { hojaFecha, hojaFechasMes, hojaFijo } from '../hojas/mes.js';
 import { instalable, instalada, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
-import { barrasCategorias } from './gastos.js';
+import { filasPorCategoria } from './gastos.js';
 
 /* ---------- Menú ---------- */
+const libresDespues = (v) => (v < 0 ? 'Te faltarían ' + plata(-v) : 'Te quedarían ' + plata(v) + ' libres');
 export function vistaMas() {
   const s = estado;
   const mes = mesDe(s);
@@ -19,7 +20,7 @@ export function vistaMas() {
   const grupo = (nombre, filas) => html`<section class="pila"><h2 class="menu-tit">${nombre}</h2><nav class="card menu" aria-label=${nombre}>${filas}</nav></section>`;
   return [
     grupo('Tu plata', [
-      fila('proximo', 'proximo', 'Próximo mes', s.fijos.length || s.plan ? 'Te quedarían ' + plata(armarPlan(s).libre) + ' libres' : 'Mira cuánto te va a quedar libre'),
+      fila('proximo', 'proximo', 'Próximo mes', s.fijos.length || s.plan ? libresDespues(armarPlan(s).libre) : 'Mira cuánto te va a quedar libre'),
       fila('bolsillos', 'bolsillo', 'Bolsillos', bolsillosDe(mes).length ? plata(totales(mes).bolsillos) + ' guardados' : 'Plata guardada para algo', 'bolsillo'),
       fila('deudas', 'tarjeta', 'Deudas', s.deudas.length ? (debes ? 'Debes ' + plata(debes) : 'No debes nada') : 'Tarjeta, préstamos, cuotas', 'deuda'),
       fila('metas', 'meta', 'Metas de ahorro', s.metas.length ? s.metas.map((m) => m.nombre + ': ' + plata(infoMeta(s, m).ahorrado)).join(' · ') : 'Un fondo de emergencia, un viaje', 'ahorro'),
@@ -85,7 +86,7 @@ function mesCerrado(m) {
   const gastos = gastosDe(estado, m);
   return html`<section class="card"><div class="card-head"><h2>${m.nombre}</h2><p class="sub">${fechaCorta(m.inicio)} – ${fechaCorta(m.fin)}</p></div>
     <dl class="recibo"><div><dt>Te entró</dt><dd>${plata(c.recibido)}</dd></div><div><dt>Pagaste</dt><dd>${plata(c.pagado)}</dd></div><div><dt>Gastaste de tu libre</dt><dd>${plata(c.gastado)}</dd></div><div class="total"><dt>Te quedó disponible</dt><dd>${plata(c.cuentaReal != null ? c.cuentaReal : c.cuenta)}</dd></div></dl>
-    ${gastos.length ? barrasCategorias(porCategoria(gastos)) : ''}
+    ${gastos.length ? filasPorCategoria(gastos) : ''}
     <details class="plegable" data-plegable=${'h:' + m.id}><summary>Ver el detalle${icono('siguiente')}</summary><div class="pila">
       ${items('entra').length ? html`<div><h3>Entradas</h3>${items('entra').map(linea)}</div>` : ''}${items('sale').length ? html`<div><h3>Pagos</h3>${items('sale').map(linea)}</div>` : ''}
       ${gastos.length ? html`<div><h3>Gastos</h3>${gastos.map((g) => html`<div class="linea sin-ico"><span class="linea-txt"><b>${g.nota || g.categoria}</b><span>${fechaCorta(g.fecha)} · ${g.categoria}</span></span><span class="linea-val">${plata(g.valor)}</span></div>`)}</div>` : ''}</div></details></section>`;

@@ -1,10 +1,11 @@
 /* Mi plata — Pagos y Bolsillos: qué falta pagar y dónde está guardada la plata. */
+import { bolsilloJean } from '../billetes.js';
 import { barra, comoSeUsa, html, paso, titulo, vacio } from '../dom.js';
 import { estado } from '../estado.js';
 import { icono } from '../iconos.js';
 import { bolsillosDe, deudaDe, enBolsilloDe, mesDe, metaDe, nombreBolsillo, pagadoDe, porSepararDe, totales } from '../modelo.js';
 import { fechaHablada, plata, plural, suma } from '../util.js';
-import { hojaMeter, hojaNuevoBolsillo, hojaSacar } from '../hojas/bolsillos.js';
+import { hojaBolsillo, hojaMeter, hojaNuevoBolsillo, hojaSacar } from '../hojas/bolsillos.js';
 import { hojaGuardar, hojaNuevoPago, hojaPagar, hojaPago } from '../hojas/pagos.js';
 
 const orden = (a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0);
@@ -77,25 +78,18 @@ export function vistaBolsillos() {
   const bs = bolsillosDe(mes);
   return [
     segmento('bolsillos'),
-    html`<section class="card"><div><p class="ceja">Guardado en bolsillos</p><p class="grande num">${plata(t.bolsillos)}</p></div>
-      <dl class="recibo"><div><dt>Disponible</dt><dd>${plata(t.cuenta)}</dd></div><div><dt>En bolsillos</dt><dd>${plata(t.bolsillos)}</dd></div><div class="total"><dt>Total en tu cuenta</dt><dd>${plata(t.enTotal)}</dd></div></dl></section>`,
-    ...bs.map(tarjetaBolsillo),
-    html`<section class="card">${bs.length ? '' : vacio('Todavía no tienes plata en bolsillos. En Pagos toca «Bolsillo» para guardar la de una cuenta, o abre uno para otra cosa.')}<button type="button" class="link" onclick=${() => hojaNuevoBolsillo()}>${icono('sumar')}Bolsillo nuevo</button></section>`,
+    html`<section class="card"><div><p class="ceja">En tus bolsillos hay</p><p class="grande num">${plata(t.bolsillos)}</p>
+      <p class="ceja">${bs.length ? 'Ya tienen dueño: no cuentan en tu libre.' : 'Todavía no tienes plata guardada.'}</p></div>
+      ${bs.length ? html`<div class="jeans">${bs.map((b) => bolsilloJean(b, { atributos: { click: () => hojaBolsillo(b.nombre) } }))}</div>` : html`<p class="ayuda-txt">Guarda la plata de una cuenta para que no se te vaya: en Pagos toca «Bolsillo». Para otra cosa, abre uno nuevo.</p>`}
+      ${bs.length ? html`<div class="btns"><button type="button" class="btn" onclick=${() => hojaMeter()}>Meter plata</button>${t.bolsillos > 0 ? html`<button type="button" class="btn sec" onclick=${() => hojaSacar()}>Sacar plata</button>` : ''}</div>` : ''}
+      <button type="button" class="link" onclick=${() => hojaNuevoBolsillo()}>${icono('sumar')}Bolsillo nuevo</button></section>`,
+    bs.length ? html`<section class="card">${titulo('Así debe verse tu banco')}
+      <dl class="recibo"><div><dt>Disponible</dt><dd>${plata(t.cuenta)}</dd></div><div><dt>En bolsillos</dt><dd>${plata(t.bolsillos)}</dd></div><div class="total"><dt>Total en tu cuenta</dt><dd>${plata(t.enTotal)}</dd></div></dl></section>` : '',
     comoSeUsa([
-      paso`Aquí ves los mismos bolsillos de tu banco. Si mueves plata allá, anótalo aquí para que cuadre.`,
+      paso`Aquí ves los mismos bolsillos de tu banco. Toca uno para ver para qué es, meterle o sacarle plata.`,
       paso`${'Meter'}: sale de tu disponible o de otro bolsillo.`,
       paso`${'Sacar'}: te pregunto para dónde fue. Si era para lo que la guardaste, tu libre no cambia. Si la usaste en otra cosa, queda como gasto y te recuerdo reponerla.`,
       paso`Si metes más de lo que el bolsillo necesita, lo que sobra queda ${'apartado'}: no cuenta en tu libre hasta que lo saques.`,
     ]),
   ];
-}
-
-function tarjetaBolsillo(b) {
-  const meta = b.total + b.falta;
-  const pagos = b.items.filter((i) => !i.apartado);
-  const apartado = suma(b.items.filter((i) => i.apartado), enBolsilloDe);
-  return html`<section class="card" data-bolsillo=${b.nombre}><div class="card-head fija"><h3><span class="linea-ico bolsillo">${icono('bolsillo')}</span>${b.nombre}</h3><b class="num">${plata(b.total)}</b></div>
-    ${b.falta > 0 ? barra([[b.total, 'c-bolsillo', 'Guardado']], meta, 'fina') : ''}
-    <p class="ayuda-txt">${pagos.length ? 'Para: ' + pagos.map((i) => i.nombre + (pagos.length > 1 ? ' (' + plata(enBolsilloDe(i)) + ')' : '')).join(', ') + '. ' : ''}${b.falta > 0 ? html`Le faltan <b>${plata(b.falta)}</b>.` : pagos.length ? 'Está completo.' : ''}${apartado ? ' Tiene ' + plata(apartado) + ' apartados.' : ''}</p>
-    <div class="btns"><button type="button" class="btn sec sm" onclick=${() => hojaMeter(b.nombre)}>Meter</button>${b.total > 0 ? html`<button type="button" class="btn sec sm" onclick=${() => hojaSacar(b.nombre)}>Sacar</button>` : ''}</div></section>`;
 }

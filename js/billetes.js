@@ -4,7 +4,7 @@
 import { $$, html } from './dom.js';
 import { icono } from './iconos.js';
 import { iconoCategoria } from './categorias.js';
-import { BILLETES, billeteDe, enBilletes, plata, plataOculta, suma } from './util.js';
+import { BILLETES, billeteDe, enBilletes, miles, plata, plataOculta, suma } from './util.js';
 
 // Cada billete queda un poquito torcido y corrido, siempre igual para que no baile.
 const GIROS = [.4, -.5, .5, -.2, .2, -.4, .3, -.5, .5, -.3, .4];
@@ -50,7 +50,7 @@ export function pintarPila(caja, v, { espacio, animar = false } = {}) {
     el.style.setProperty('--x', CORRIDOS[b.i] + 'px');
     el.style.setProperty('--giro', GIROS[b.i] + 'deg');
     el.firstChild.textContent = b.cuantos ? b.n + ' mil' : '';
-    el.lastChild.textContent = b.cuantos > 1 ? '× ' + b.cuantos : '';
+    el.lastChild.textContent = b.cuantos > 1 ? '× ' + miles(b.cuantos) : '';
     habia.delete(b.clave);
   });
   habia.forEach((el) => { if (!animar) el.remove(); else { el.classList.add('sale'); setTimeout(() => el.remove(), 500); } });
@@ -65,7 +65,7 @@ export const billeteGasto = (g) => html`<span class="linea-billete">${billetico(
 /** Los billetes de un valor pequeño, en abanico. */
 export function abanico(v) {
   if (plataOculta()) return '';
-  const ns = enBilletes(v).grupos.flatMap(([n, c]) => Array(Math.min(c, 5)).fill(n)).slice(0, 5);
+  const ns = enBilletes(v).grupos.flatMap(([n, c]) => Array(Math.min(c, 5)).fill(n)).slice(0, v < 1e6 ? 5 : 3);
   const medio = (ns.length - 1) / 2;
   const nodo = html`<div class="abanico" aria-hidden="true">${ns.map((n, i) => {
     const b = billetico(n);
@@ -74,6 +74,30 @@ export function abanico(v) {
     return b;
   })}</div>`;
   nodo.style.width = 58 + (ns.length - 1) * 28 + 'px';
+  return nodo;
+}
+
+/** Los billetes que arman un valor, uno de cada uno y cuántos van. Sirve para notar si sobra o falta un cero. */
+export function fajo(v) {
+  if (plataOculta()) return [];
+  const { grupos, monedas } = enBilletes(v);
+  return [...grupos.map(([n, c]) => html`<span class="fajo-uno">${billetico(n)}${c > 1 ? html`<b>×${miles(c)}</b>` : ''}</span>`), ...(grupos.length && monedas ? [html`<span class="fajo-uno">y ${plata(monedas)}</span>`] : [])];
+}
+
+// Qué tan largo se ve el billete de un gasto en «En qué se fue»: los grandes pesan más que los chiquitos.
+const LARGOS = { 100: 70, 50: 58, 20: 46, 10: 38, 5: 28, 2: 22 };
+/** Los gastos de una categoría, cada uno como un billete. Si son muchos, se montan. */
+export function filaDeBilletes(gastos, max = 18) {
+  const vistos = gastos.slice(0, max);
+  const apretados = suma(vistos, (g) => LARGOS[billeteDe(g.valor)] + 3) > 175; // si se encogen, solo va el color
+  return html`<span class=${'mazo' + (apretados ? ' apretado' : '')} aria-hidden="true">${vistos.map((g) => { const n = billeteDe(plataOculta() ? 0 : g.valor); const b = billetico(n, apretados ? '' : n); b.style.width = LARGOS[n] + 'px'; return b; })}${gastos.length > max ? html`<b>+${gastos.length - max}</b>` : ''}</span>`;
+}
+
+/** Una billetera quieta, para la bienvenida. */
+export function billeteraDibujada(v, dentro) {
+  const f = formaBilletera(332, 118);
+  const nodo = html`<div class="billetera quieta" aria-hidden="true"><div class="pila-billetes"></div><div class="solapa"><svg class="cuero" viewBox="0 0 332 118"><path class="tela" d=${f.tela}></path><path class="hilo" d=${f.hilo}></path></svg>${dentro}</div></div>`;
+  pintarPila(nodo.firstChild, v, { espacio: 150 });
   return nodo;
 }
 
@@ -93,14 +117,16 @@ export function bolsilloJean(b, { chico = false, atributos = {} } = {}) {
   const nota = b.falta > 0 ? 'Le faltan ' + plata(b.falta) : 'Completo';
   const nodo = html`<button type="button" class=${'jean' + (chico ? ' chico' : '') + (b.total > 0 ? '' : ' vacio')} data-bolsillo=${b.nombre}>
     <span class="jean-billetes" aria-hidden="true">${billetes.map((n, i) => { const x = html`<span class="billete" data-n=${n}><span>${n} mil</span></span>`; x.style.setProperty('--k', billetes.length - i); x.style.setProperty('--giro', [-1.6, 1.2, -.8][i] + 'deg'); return x; })}</span>
-    <svg class="tela" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="pano" d="M0 2C0 .8 1 0 2.500 0H97.500C99 0 100 .8 100 2V75L50 100L0 75Z"/><path class="hebra" d="M5 3V72.500L50 95L95 72.500V3M5 10H95M5 13.500H95"/></svg>
+    <svg class="tela" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="pano" d="M0 2C0 .8 1 0 2.5 0H97.5C99 0 100 .8 100 2V75L50 100L0 75Z"/><path class="hebra" d="M5 3V72.5L50 95L95 72.5V3M5 10H95M5 13.5H95"/></svg>
     <span class="jean-txt"><b>${b.nombre}</b><span class="jean-val num">${plata(b.total)}</span><small>${nota}</small></span></button>`;
+  nodo.style.setProperty('--letras', plata(b.total).length);
   Object.entries(atributos).forEach(([k, v]) => (typeof v === 'function' ? nodo.addEventListener(k, v) : nodo.setAttribute(k, v)));
   return nodo;
 }
 
-/** Cuánto va de una meta: diez billeticos, cada uno es el 10 %. Los punteados faltan. */
-export function barraBilletes(parte, total, nombre) {
-  const p = total > 0 ? Math.max(0, Math.min(1, parte / total)) : 0;
-  return html`<span class="diez" role="img" aria-label=${nombre + ' ' + Math.floor(p * 100) + '%'}>${Array.from({ length: 10 }, (_, i) => { const x = html`<i></i>`; x.style.setProperty('--lleno', (Math.max(0, Math.min(1, p * 10 - i)) * 100).toFixed(0) + '%'); return x; })}</span>`;
+/** Cuánto va de una meta: diez billeticos, cada uno es el 10 %. Los punteados faltan; los claritos vienen en camino. */
+export function barraBilletes(parte, total, nombre, viene = 0) {
+  const va = (v) => (total > 0 ? Math.max(0, Math.min(1, v / total)) : 0);
+  const lleno = (v, i) => (Math.max(0, Math.min(1, va(v) * 10 - i)) * 100).toFixed(0) + '%';
+  return html`<span class="diez" role="img" aria-label=${nombre + ' ' + Math.floor(va(parte) * 100) + '%'}>${Array.from({ length: 10 }, (_, i) => { const x = html`<i></i>`; x.style.setProperty('--lleno', lleno(parte, i)); x.style.setProperty('--viene', lleno(parte + viene, i)); return x; })}</span>`;
 }

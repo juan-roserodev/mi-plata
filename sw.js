@@ -2,7 +2,7 @@
    Al instalarse guarda todos los archivos de su versión juntos, y siempre responde con esos.
    Para publicar una versión nueva hay que subir el número: el navegador la baja en segundo plano y
    la app se actualiza sola. */
-const VERSION = 'mi-plata-v13';
+const VERSION = 'mi-plata-v14';
 const ARCHIVOS = [
   './', './index.html', './css/estilos.css', './css/ondas.svg', './fonts/archivo.woff2', './manifest.webmanifest',
   './js/app.js', './js/avisos.js', './js/billetes.js', './js/categorias.js', './js/config.js', './js/dom.js', './js/ejemplo.js', './js/estado.js', './js/iconos.js',

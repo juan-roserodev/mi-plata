@@ -1,11 +1,12 @@
 /* Mi plata — piezas que comparten los formularios. */
 import { aviso, cerrarHoja } from '../avisos.js';
 import { entradaPlata, entradaTexto, campo, html, poner, selector, valorDe } from '../dom.js';
+import { fajo } from '../billetes.js';
 import { cambiar, estado } from '../estado.js';
 import { icono } from '../iconos.js';
 import { bolsillosDe, mesDe, nombreBolsillo, pendiente, totales } from '../modelo.js';
 import { destinoDe } from '../movimientos.js';
-import { fechaCorta, hoyISO, isoValido, nuevoId, plata, sinTildes, suma, sumarDias, texto } from '../util.js';
+import { fechaCorta, hoyISO, isoValido, miles, nuevoId, plata, sinTildes, suma, sumarDias, texto } from '../util.js';
 
 /** Hace un cambio, cierra la hoja y avisa con la opción de deshacer.
     mensaje: [título, detalle] o una función que recibe los totales ya actualizados. */
@@ -17,7 +18,16 @@ export function hacer(mutar, mensaje) {
   aviso(titulo, detalle, deshacer);
 }
 
-export const montoGrande = (valor, atributos = {}) => entradaPlata(valor, { class: 'input monto', 'data-foco': '', enterkeyhint: 'done', ...atributos });
+/** El campo grande de «¿Cuánto?». Debajo muestra los billetes que lo arman. Para cambiarlo desde el código: monto.cambiar(valor). */
+export function montoGrande(valor, atributos = {}) {
+  const i = entradaPlata(valor, { class: 'input monto', 'data-foco': '', enterkeyhint: 'done', ...atributos });
+  i.fajo = html`<span class="fajo" aria-hidden="true"></span>`;
+  const pintar = () => poner(i.fajo, fajo(valorDe(i)));
+  i.addEventListener('input', pintar);
+  i.cambiar = (v) => { i.value = v > 0 ? miles(v) : ''; pintar(); };
+  pintar();
+  return i;
+}
 
 /** Botón final de la hoja. alAceptar devuelve un texto si algo falta. */
 export function pieHoja(textoBoton, alAceptar, extra) {

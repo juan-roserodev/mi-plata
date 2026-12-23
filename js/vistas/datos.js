@@ -1,5 +1,6 @@
 /* Mi plata — Bienvenida y «Tus datos y copias». */
 import { abrirHoja, aviso, cerrarHoja } from '../avisos.js';
+import { billeteraDibujada } from '../billetes.js';
 import { alEnter, campo, comoSeUsa, entradaPlata, entradaTexto, html, paso, poner, titulo, valorDe, volverA } from '../dom.js';
 import { datosPorRescatar, estado, guardadoEn, reemplazar } from '../estado.js';
 import { estadoEjemplo } from '../ejemplo.js';
@@ -24,9 +25,9 @@ function botonGoogle(texto) {
 export function vistaBienvenida() {
   const i = nube.info();
   return html`<section class="card bienvenida">
-    <p class="ceja">Bienvenido</p>
-    <h2>Tu plata del mes, clara y en un solo lugar</h2>
-    <p class="ayuda-txt">Anota lo que te entra y lo que pagas, guarda plata en bolsillos y mira siempre cuánto te queda libre de verdad.</p>
+    ${billeteraDibujada(187000, html`<p class="quieta-txt">Mi plata</p>`)}
+    <h2>Mira cuánta plata te queda libre de verdad</h2>
+    <p class="ayuda-txt">Anota lo que te entra, lo que pagas y lo que gastas. Tu billetera se llena y se vacía sola.</p>
     ${nube.conectada() && i.vacia ? html`<p class="ayuda-txt ojo">Entraste con ${i.correo}, pero esa cuenta no tiene datos guardados. Empieza desde cero o carga una copia: se guardan solos.</p>`
       : nube.disponible() ? [botonGoogle('Recuperar o entrar con Google'), html`<p class="ayuda-txt">Si ya la usabas con tu cuenta, vuelve todo como lo tenías.</p>`] : ''}
     <button type="button" class=${'btn' + (nube.disponible() && !i.vacia ? ' sec' : '')} onclick=${hojaEmpezar}>Empezar desde cero</button>

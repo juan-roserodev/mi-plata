@@ -35,8 +35,8 @@ function tarjeta(d, i) {
   const saldo = Math.max(0, i.saldo);
   const bloque = (nombre, valor, detalle, ojo) => html`<div class="bloque"><div class="card-head"><b>${nombre}</b><b class="num">${plata(valor)}</b></div><p class=${'ayuda-txt' + (ojo ? ' ojo' : '')}>${detalle}</p></div>`;
   return html`<section class="card" data-deuda=${d.id}>
-    <div class="card-head fija"><h3><span class="linea-ico deuda">${icono(esTC ? 'tarjeta' : d.clase === 'cuotas' ? 'calendario' : 'recibir')}</span>${d.nombre}</h3><button type="button" class="pill suave" onclick=${() => hojaDeuda(d.id)}>Editar</button></div>
-    <div><p class="ceja">${saldo > 0 ? 'Debes hoy' : 'No debes nada'}</p><p class="medio num">${plata(saldo)}</p></div>
+    <div class=${esTC ? 'plastico' : 'pagare'}><div class="card-head fija"><h3>${d.nombre}</h3><button type="button" class="pill suave" onclick=${() => hojaDeuda(d.id)}>Editar</button></div>
+      <div><p class="ceja">${saldo > 0 ? 'Debes hoy' : 'No debes nada'}</p><p class="medio num">${plata(saldo)}</p></div></div>
     ${esTC && e && e.conocido && saldo > 0 ? [
       e.porPagar > 0 ? bloque('Extracto del ' + fechaCorta(e.corte), e.porPagar, e.vencido ? 'Era hasta el ' + fechaCorta(e.fechaPago) + '. Págalo cuanto antes.' : 'Págalo antes del ' + fechaCorta(e.fechaPago) + ' para no pagar intereses.', e.vencido)
         : html`<p class="linea-ok">${icono('listo')}El extracto del ${fechaCorta(e.corte)} ya está pago</p>`,

@@ -1,13 +1,13 @@
 /* Mi plata — el botón «Anotar» y el formulario de gastos. */
 import { abrirHoja, opciones, pasoHoja } from '../avisos.js';
 import { CATEGORIAS } from '../categorias.js';
-import { $$, alEnter, campo, entradaPlata, entradaTexto, html, poner, selector, valorDe } from '../dom.js';
+import { $$, alEnter, campo, entradaPlata, entradaTexto, html, poner, valorDe } from '../dom.js';
 import { estado } from '../estado.js';
 import { icono } from '../iconos.js';
 import { bolsillosDe, cuandoSePaga, deudaDe, gastosDe, infoDeuda, mesDe, pendiente, porRecibirDe, restoDe, tarjetasDe, totales } from '../modelo.js';
 import { borrarGasto, editarGasto, gastar } from '../movimientos.js';
-import { fechaCorta, fechaHablada, fraseLibre, hoyISO, plata, plural, texto } from '../util.js';
-import { campoFecha, hacer, montoGrande, opcionesBolsillos, pieHoja, radios } from './comunes.js';
+import { fechaCorta, fechaHablada, fraseLibre, hoyISO, nuevoId, plata, plural, texto } from '../util.js';
+import { campoFecha, hacer, montoGrande, pieHoja, radios } from './comunes.js';
 import { hojaDeuda } from './deudas.js';
 import { hojaRecibida, hojaRecibir } from './entradas.js';
 import { hojaMeter, hojaNuevoBolsillo, hojaSacar } from './bolsillos.js';
@@ -74,10 +74,21 @@ function camposCategoria(categoria, notaInicial = '') {
   return { nodo: html`<div class="pila">${caja}${motivos}</div>`, campoNota: campo('¿Qué fue? (opcional)', nota), categoria: elegida, nota: () => texto(nota.value), input: nota };
 }
 
+/** «¿Con qué pagaste?»: la billetera, la tarjeta y los bolsillos con plata, para tocar. */
+function conQuePague(con, alCambiar) {
+  const mes = mesDe(estado);
+  const nombre = nuevoId('con');
+  const opcion = (v, material, titulo, detalle) => html`<label class=${'fuente ' + material}><input type="radio" name=${nombre} value=${v} checked=${v === con}><span><b>${titulo}</b><small class="num">${detalle}</small></span></label>`;
+  const nodo = html`<fieldset onchange=${alCambiar}><legend class="legend">¿Con qué pagaste?</legend><div class="fuentes">
+    ${opcion('libre', 'de-cuero', 'Mi disponible', plata(totales(mes).cuenta))}
+    ${tarjetasDe(estado).map((d) => opcion('d:' + d.id, 'de-plastico', d.nombre, 'Crédito: la pagas después'))}
+    ${bolsillosDe(mes).filter((b) => b.total > 0).map((b) => opcion('b:' + b.nombre, 'de-jean', b.nombre, plata(b.total)))}</div></fieldset>`;
+  return { nodo, valor: () => nodo.querySelector('input:checked').value };
+}
+
 /** Anotar un gasto. con: 'libre', 'b:bolsillo' o 'd:tarjeta'. */
 export function hojaGasto({ con = 'libre', paso = false } = {}) {
   const s = estado;
-  const t = totales(mesDe(s));
   const esTarjeta = con.startsWith('d:');
   const monto = montoGrande(null, { 'aria-label': '¿Cuánto fue?' });
   const cat = camposCategoria('');
@@ -85,13 +96,9 @@ export function hojaGasto({ con = 'libre', paso = false } = {}) {
   const detalle = html`<div class="pila" hidden></div>`;
   let prestado = null;
 
-  const sel = selector([
-    ['libre', 'Mi disponible (' + plata(t.cuenta) + ')'],
-    ...opcionesBolsillos((b) => b.total > 0),
-    ...tarjetasDe(s).map((d) => ['d:' + d.id, d.nombre + ' (crédito)']),
-  ], con, () => verDetalle());
-  const bolsillo = () => (sel.value.startsWith('b:') ? bolsillosDe(mesDe(s)).find((b) => b.nombre === sel.value.slice(2)) : null);
-  const tarjeta = () => (sel.value.startsWith('d:') ? deudaDe(s, sel.value.slice(2)) : null);
+  const fuente = conQuePague(con, () => verDetalle());
+  const bolsillo = () => (fuente.valor().startsWith('b:') ? bolsillosDe(mesDe(s)).find((b) => b.nombre === fuente.valor().slice(2)) : null);
+  const tarjeta = () => (fuente.valor().startsWith('d:') ? deudaDe(s, fuente.valor().slice(2)) : null);
   function verDetalle() {
     prestado = null;
     const b = bolsillo();
@@ -127,7 +134,7 @@ export function hojaGasto({ con = 'libre', paso = false } = {}) {
     if (b && esPrestado && valor > b.total) return 'En ese bolsillo solo hay ' + plata(b.total) + '.';
     if (devuelve.checked && !texto(quien.value)) return 'Escribe quién te lo devuelve.';
     if (devuelve.checked && valorDe(cuanto) > valor) return 'No te pueden devolver más de lo que fue.';
-    const datos = { valor, categoria: cat.categoria(), nota: cat.nota(), fecha: f, con: sel.value, prestado: esPrestado, devuelve: devuelve.checked ? { quien: texto(quien.value, 25), valor: valorDe(cuanto) || valor } : null };
+    const datos = { valor, categoria: cat.categoria(), nota: cat.nota(), fecha: f, con: fuente.valor(), prestado: esPrestado, devuelve: devuelve.checked ? { quien: texto(quien.value, 25), valor: valorDe(cuanto) || valor } : null };
     hacer((e) => gastar(e, datos), (tt) => {
       const extra = datos.devuelve ? ' ' + datos.devuelve.quien + ' te debe ' + plata(datos.devuelve.valor) + '.' : '';
       const tit = (d ? 'Compra anotada: ' : 'Anotado: ') + datos.categoria + ' ' + plata(valor);
@@ -142,10 +149,9 @@ export function hojaGasto({ con = 'libre', paso = false } = {}) {
 
   const contenido = html`<div class="pila">
     ${campo('¿Cuánto?', monto)}
+    ${fuente.nodo}${detalle}
     ${cat.nodo}
     <div class="dos ancha">${cat.campoNota}${fecha.nodo}</div>
-    ${campo('¿Con qué pagaste?', sel)}
-    ${detalle}
     <label class="interruptor"><span>Alguien me lo devuelve<small>Todo o una parte</small></span>${devuelve}</label>
     ${cajaDevuelve}
     ${pie.nodo}</div>`;

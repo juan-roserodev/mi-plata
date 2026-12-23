@@ -1,7 +1,8 @@
 /* Pruebas de las cuentas. Se corren con: npm test */
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fijarHoy, finDeCiclo, siguienteDia, anteriorDia, aNumero } from '../js/util.js';
+import { fijarHoy, finDeCiclo, siguienteDia, anteriorDia, aNumero, billeteDe, enBilletes, fraseBilletes } from '../js/util.js';
+import { apilar } from '../js/billetes.js';
 import * as M from '../js/modelo.js';
 import * as V from '../js/movimientos.js';
 
@@ -34,6 +35,39 @@ const it = (s, id) => M.itemDe(s, id);
 const tot = (s) => M.totales(M.mesDe(s));
 let s;
 beforeEach(() => { fijarHoy('2026-12-20'); s = ejemplo(); V.sincronizar(s); });
+
+describe('billetes', () => {
+  const valores = [0, 50, 1999, 2000, 4999, 9000, 38500, 88999, 389000, 694100, 813130, 1899000, 12345678, ...Array.from({ length: 300 }, (_, i) => i * 7919)];
+  test('los billetes y las monedas suman el valor completo', () => valores.forEach((v) => {
+    const { grupos, monedas } = enBilletes(v);
+    assert.equal(grupos.reduce((t, [n, c]) => t + n * 1000 * c, 0) + monedas, v);
+    assert.ok(monedas < 2000);
+  }));
+  test('un gasto lleva el color del billete más grande que le cabe', () => {
+    assert.deepEqual([500, 4999, 5000, 9999, 10000, 20000, 99999, 100000, 750000].map(billeteDe), [2, 2, 5, 5, 10, 20, 50, 100, 100]);
+  });
+  test('se dicen por su color', () => {
+    assert.equal(fraseBilletes(694100), '6 verdes, 1 morado, 2 naranjas y 2 azules');
+    assert.equal(fraseBilletes(813130), '8 verdes, 1 rojo, 1 azul y monedas');
+    assert.equal(fraseBilletes(1400), 'Solo te quedan monedas');
+    assert.equal(fraseBilletes(0), '');
+  });
+  test('la pila cabe en la billetera, con los grandes atrás', () => valores.forEach((v) => [100, 196].forEach((espacio) => {
+    const { billetes, alto } = apilar(v, espacio);
+    assert.ok(alto <= Math.max(espacio, 6 * 24 + 10 * 2.5) + 0.01, v + ' mide ' + alto);
+    assert.equal(new Set(billetes.map((b) => b.clave)).size, billetes.length);
+    billetes.slice(1).forEach((b, i) => assert.ok(b.n <= billetes[i].n && b.y < billetes[i].y));
+  })));
+});
+
+describe('lo que puedes gastar hoy', () => {
+  // Libre: 1.000.000 y quedan 10 días contando hoy.
+  test('es tu parte del día', () => assert.equal(tot(s).hoy, 100000));
+  test('baja con lo que gastas hoy', () => { V.gastar(s, { valor: 30000, categoria: 'Comida', fecha: '2026-12-20', con: 'libre' }); assert.equal(tot(s).hoy, 70000); assert.equal(tot(s).gastadoHoy, 30000); });
+  test('lo que gastaste ayer se reparte entre los días que faltan', () => { V.gastar(s, { valor: 30000, categoria: 'Comida', fecha: '2026-12-19', con: 'libre' }); assert.equal(tot(s).hoy, 97000); });
+  test('si te pasas hoy, queda en negativo y no en lo de mañana', () => { V.gastar(s, { valor: 150000, categoria: 'Ropa', fecha: '2026-12-20', con: 'libre' }); assert.equal(tot(s).hoy, -50000); });
+  test('nunca es más que tu libre', () => { fijarHoy('2026-12-29'); assert.equal(tot(s).hoy, tot(s).libre); });
+});
 
 describe('fechas', () => {
   test('el ciclo va hasta el día antes del próximo pago', () => {

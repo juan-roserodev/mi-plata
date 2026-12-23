@@ -109,7 +109,7 @@ function pintarBilletes(t, animar) {
   caja.classList.toggle('vacia', oculta || t.libre === 0);
   caja.classList.toggle('faltan', t.libre < 0);
   // En un celular bajito los billetes se juntan, para que los botones no queden tapados.
-  const espacio = Math.min(196, Math.max(96, window.innerHeight - 500));
+  const espacio = Math.min(196, Math.max(96, window.innerHeight - 530));
   pintarPila($('#billetes'), oculta ? 0 : Math.abs(t.libre), { espacio, animar: animar && !document.hidden });
   $('#kpi-libre .kpi-sub').textContent = oculta ? '' : t.libre < 0 ? 'Es lo que te falta para cubrir el mes' : t.libre === 0 ? 'Tu billetera está vacía' : fraseBilletes(t.libre);
 }
@@ -201,7 +201,7 @@ document.addEventListener('nube', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoyISO() && !hojaAbierta()) pintarTodo(false); });
 
 /* ---------- Versiones nuevas ---------- */
-const VERSION = 'mi-plata-v13'; // la misma de sw.js
+const VERSION = 'mi-plata-v14'; // la misma de sw.js
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   const primeraVez = !navigator.serviceWorker.controller;

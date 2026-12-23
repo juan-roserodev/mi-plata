@@ -39,7 +39,7 @@ export const poner = (el, ...hijos) => { el.replaceChildren(...hijos.flatMap(aNo
 export const boton = (texto, alTocar, clase = 'btn') => html`<button type="button" class=${clase} onclick=${alTocar}>${texto}</button>`;
 
 /* ---------- Campos ---------- */
-export const campo = (etiqueta, control, ayuda) => html`<label class="campo"><span class="campo-lab">${etiqueta}</span>${control}${ayuda ? html`<span class="campo-ayuda">${ayuda}</span>` : ''}</label>`;
+export const campo = (etiqueta, control, ayuda) => html`<label class="campo"><span class="campo-lab">${etiqueta}</span>${control}${control.fajo || ''}${ayuda ? html`<span class="campo-ayuda">${ayuda}</span>` : ''}</label>`;
 export const entradaTexto = (atributos = {}) => ponerAtributos(html`<input class="input" autocomplete="off">`, atributos);
 export const selector = (opciones, valor, alCambiar) => {
   const s = html`<select class="input" onchange=${alCambiar || null}>${opciones.map(([v, t]) => html`<option value=${v}>${t}</option>`)}</select>`;

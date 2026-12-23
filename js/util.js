@@ -46,7 +46,7 @@ export const billeteDe = (v) => BILLETES.find((n) => v >= n * 1000) || 2;
 export function fraseBilletes(v) {
   const { grupos, monedas } = enBilletes(v);
   if (!grupos.length) return monedas ? 'Solo te quedan monedas' : '';
-  return listaNatural([...grupos.map(([n, c]) => plural(c, ...COLORES[n])), ...(monedas >= 500 ? ['monedas'] : [])]);
+  return listaNatural([...grupos.map(([n, c]) => miles(c) + ' ' + COLORES[n][c === 1 ? 0 : 1]), ...(monedas >= 500 ? ['monedas'] : [])]);
 }
 
 /* ---------- Fechas (siempre como texto 'AAAA-MM-DD', hora local) ---------- */
@@ -106,6 +106,7 @@ export function fechaHablada(iso, hoy = hoyISO()) {
 export const lista = (x) => (Array.isArray(x) ? x : []);
 export const texto = (x, max = 60) => String(x == null ? '' : x).trim().slice(0, max);
 export const listaNatural = (xs, y = ' y ') => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + y + xs[xs.length - 1]);
+export const mayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 export const sinTildes = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const copiar = (x) => JSON.parse(JSON.stringify(x));

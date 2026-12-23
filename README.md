@@ -6,16 +6,17 @@ App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gast
 
 ## Qué hace
 
+- **La plata se ve como plata.** Lo que queda libre es una billetera con billetes: gastas y salen, te llega plata y entran. Si falta para cubrir el mes, los billetes salen punteados.
 - **Disponible y libre, siempre a la vista.** *Disponible* es lo que hay en la cuenta. *Libre* es lo que queda después de recibir lo que falta y pagar todo. Se tocan y muestran la cuenta línea por línea.
-- **Botón Anotar.** Pregunta «¿Qué pasó con tu plata?» y lleva al formulario: gasté, compré con la tarjeta, pagué una cuenta, me llegó plata o moví un bolsillo. Todo se puede deshacer.
-- **Gastos** con categorías, motivos rápidos y con qué se pagó (disponible, un bolsillo o la tarjeta). Si alguien va a devolver esa plata, queda anotada como entrada.
+- **Anotar en dos toques:** gasté, pagué, me llegó o moví un bolsillo. Todo se puede deshacer.
+- **Gastos** con categorías, motivos rápidos y con qué se pagó (disponible, un bolsillo o la tarjeta). Cada gasto es un billete: el color dice de qué tamaño fue. Si alguien va a devolver esa plata, queda anotada como entrada.
 - **Pagos y entradas** completos o por partes, con descuentos («1.000.000 menos el gimnasio») y pagos que siguen el saldo de una deuda.
 - **Bolsillos** como los del banco: meter, sacar, pasar de uno a otro y abrir uno nuevo.
 - **Tarjeta de crédito** con extracto según el día de corte, compras que quedan para el siguiente, fecha de pago y suscripciones que se cobran solas.
 - **Próximo mes:** cuánto va a quedar libre antes de que llegue el pago. Se ajusta sin tocar el mes actual y se carga con un toque.
 - **Cuadrar con el banco:** se escribe lo que dice el banco y la app explica y anota la diferencia.
 - **Metas, fechas e historial** de los meses anteriores.
-- **Copias:** en un archivo (se puede enviar por WhatsApp o Drive) y, si se configura, automática en la nube con la cuenta de Google.
+- **Copias:** en un archivo (se puede enviar por WhatsApp o Drive) y automática en la nube con la cuenta de Google.
 
 ## Cómo está hecha
 
@@ -28,8 +29,9 @@ App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gast
 
 ```
 index.html             Encabezado, pestañas y contenedores
-css/estilos.css        Estilos (variables CSS, un color por tema)
-js/app.js              Arranque, navegación y encabezado
+css/estilos.css        Estilos: billetes, cuero, jean y los colores en variables CSS
+js/app.js              Arranque, navegación y la billetera
+js/billetes.js         La plata dibujada: la pila, los fajos y los bolsillos de jean
 js/modelo.js           Las cuentas: solo leen el estado
 js/movimientos.js      Los cambios: pagar, gastar, mover bolsillos, empezar mes…
 js/estado.js           Guardar, cargar y deshacer
@@ -73,5 +75,6 @@ Los valores de `js/config.js` son públicos por diseño; lo que protege los dato
 
 ## Licencias de terceros
 
+- Letra [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL Open Font License, en `fonts/OFL.txt`), recortada a los pesos que usa la app.
 - Íconos de [Lucide](https://lucide.dev) (ISC).
 - [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0), empaquetado en `js/vendor/firebase.js`.

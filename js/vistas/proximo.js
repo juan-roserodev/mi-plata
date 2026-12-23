@@ -16,7 +16,7 @@ export function vistaProximo() {
   const listoParaEmpezar = hoyISO() >= p.inicio;
   return [
     volverA('Próximo mes'),
-    html`<section class="card"><div><p class="ceja">Del ${fechaCorta(p.inicio)} al ${fechaCorta(p.fin)} te quedarían</p><p class=${'grande num' + (p.libre < 0 ? ' neg' : '')}>${plata(p.libre)}<small>libres</small></p></div>
+    html`<section class="card"><div><p class="ceja">${p.libre < 0 ? 'Te faltarían' : 'Te quedarían libres'}</p><p class=${'grande num' + (p.libre < 0 ? ' neg' : '')}>${plata(Math.abs(p.libre))}</p><p class="ceja">del ${fechaCorta(p.inicio)} al ${fechaCorta(p.fin)}</p></div>
       <dl class="recibo">
         <div><dt><span class="op">+</span>Entra</dt><dd>${plata(p.entra)}</dd></div>
         <div><dt><span class="op">−</span>Sale</dt><dd>${plata(p.sale)}</dd></div>
@@ -41,7 +41,7 @@ export function vistaProximo() {
       paso`En ${'Tus deudas'} escoge si pagas todo, solo el extracto u otra cantidad. Lo que ya tienes en bolsillos se descuenta.`,
       paso`Cuando te llegue el pago, toca ${'Empezar el mes nuevo'} y todo esto se carga solo.`,
     ]),
-    html`<div class="flotante"><div><span>Te quedarían libres</span><b class="num">${plata(p.libre)}</b></div><button type="button" class="btn sm" onclick=${hojaEmpezarMes}>Empezar</button></div>`,
+    html`<div class="flotante"><div><span>${p.libre < 0 ? 'Te faltarían' : 'Te quedarían libres'}</span><b class="num">${plata(Math.abs(p.libre))}</b></div><button type="button" class="btn sm" onclick=${hojaEmpezarMes}>Empezar</button></div>`,
   ];
 }
 
