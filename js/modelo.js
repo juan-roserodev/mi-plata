@@ -383,15 +383,21 @@ export function modoDeuda(s, d, info) {
   return d.clase === 'cuotas' && d.cuota > 0 ? 'otro' : 'no';
 }
 
-/** Los bolsillos con plata para una deuda, del más grande al más chico, y cuánto de cada uno se usa para pagar `valor`. */
+/** Los bolsillos con plata para una deuda y cuánto de cada uno se usa para pagar `valor`.
+    Primero el que todavía estabas llenando; entre los demás, el más grande. */
 function bolsasDeDeuda(pendientes, valor) {
   const bolsas = {};
-  pendientes.filter((i) => enBolsilloDe(i) > 0).forEach((i) => { bolsas[nombreBolsillo(i)] = (bolsas[nombreBolsillo(i)] || 0) + enBolsilloDe(i); });
+  pendientes.filter((i) => enBolsilloDe(i) > 0).forEach((i) => {
+    const nombre = nombreBolsillo(i);
+    const b = bolsas[nombre] || (bolsas[nombre] = { nombre, hay: 0, falta: 0 });
+    b.hay += enBolsilloDe(i);
+    b.falta += porSepararDe(i);
+  });
   let queda = valor;
-  return Object.entries(bolsas).sort((a, b) => b[1] - a[1]).map(([nombre, monto]) => {
-    const usa = Math.min(monto, queda);
+  return Object.values(bolsas).sort((a, b) => (b.falta > 0) - (a.falta > 0) || b.hay - a.hay).map(({ nombre, hay }) => {
+    const usa = Math.min(hay, queda);
     queda -= usa;
-    return { nombre, usa, sobra: monto - usa };
+    return { nombre, usa, sobra: hay - usa };
   });
 }
 
@@ -437,7 +443,10 @@ export function armarPlan(s, hoy = hoyISO()) {
     filas.push({ clave: 'd:' + d.id, origen: 'deuda', seccion: 'deuda', ref: d, info, modo, bolsas, enLista: juntos ? 0 : enLista, nombre: d.nombre, valor, guardado, incluida: modo !== 'no', neto: -Math.max(0, valor - guardado) });
   });
 
-  // 3. Lo que falta de este mes. Cuenta siempre, lo pagues hoy o cuando empiece el otro: así, hacer
+  // 3. Lo que agregaste solo para ese mes.
+  p.extras.forEach((x) => filas.push({ clave: 'x:' + x.id, origen: 'extra', seccion: seccionDe(x), ref: x, nombre: x.nombre, valor: x.valor, incluida: true, neto: x.tipo === 'entra' ? x.valor : -x.valor }));
+
+  // 4. Lo que falta de este mes. Cuenta siempre, lo pagues hoy o cuando empiece el otro: así, hacer
   //    lo que ya tenías pensado no cambia el plan. La plata de los bolsillos pasa con su pago; si quitas
   //    el pago, sigue apartada en su bolsillo.
   const enFijos = (i) => !!i.fijoId && fijos.some((x) => x.f.id === i.fijoId && x.incluida);
@@ -452,9 +461,6 @@ export function armarPlan(s, hoy = hoyISO()) {
       neto: entra ? falta : -falta,
     });
   });
-
-  // 4. Lo que agregaste solo para ese mes.
-  p.extras.forEach((x) => filas.push({ clave: 'x:' + x.id, origen: 'extra', seccion: seccionDe(x), ref: x, nombre: x.nombre, valor: x.valor, incluida: true, neto: x.tipo === 'entra' ? x.valor : -x.valor }));
 
   // 5. Lo apartado en un bolsillo cubre los pagos que llevan ese nombre, igual que durante el mes.
   const apartado = {};

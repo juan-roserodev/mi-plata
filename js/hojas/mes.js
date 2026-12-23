@@ -78,8 +78,8 @@ export function hojaEmpezarMes() {
   const plan = armarPlan(estado);
   const cuenta = totales(mes).cuenta;
   const hoy = hoyISO();
-  // Las entradas fijas del plan: lo normal es empezar el mes porque ya llegó el salario.
-  const llegadas = plan.filas.filter((f) => f.origen === 'fijo' && f.seccion === 'entra' && f.incluida && f.valor > 0).map((f, i) => {
+  // Lo normal es empezar el mes porque ya llegó el salario.
+  const llegadas = plan.filas.filter((f) => f.origen !== 'pendiente' && f.seccion === 'entra' && f.incluida && f.valor > 0).map((f, i) => {
     const ya = html`<input type="checkbox" checked=${i === 0} aria-label=${'Ya me llegó ' + f.nombre} onchange=${() => { caja.hidden = !ya.checked; revisar(); }}>`;
     const valor = entradaPlata(f.valor, { 'aria-label': 'Cuánto llegó de ' + f.nombre });
     valor.addEventListener('input', () => revisar());
@@ -87,7 +87,7 @@ export function hojaEmpezarMes() {
     caja.hidden = i !== 0;
     return { f, ya, valor, nodo: html`<div class="bloque"><label class="interruptor"><span>Ya me llegó: ${f.nombre}</span>${ya}</label>${caja}</div>` };
   });
-  const recibidos = () => llegadas.filter((l) => l.ya.checked).map((l) => ({ id: l.f.ref.id, valor: valorDe(l.valor) }));
+  const recibidos = () => llegadas.filter((l) => l.ya.checked).map((l) => ({ clave: l.f.clave, valor: valorDe(l.valor) }));
   const esperado = () => cuenta + recibidos().reduce((t, r) => t + r.valor, 0);
 
   const banco = montoGrande(null, { 'aria-label': '¿Cuánto dice tu banco?' });

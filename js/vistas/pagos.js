@@ -51,7 +51,7 @@ function filaPago(it) {
     pagado > 0 ? 'Pagaste ' + plata(pagado) : '',
     enB > 0 ? 'tienes ' + plata(enB) + ' en el bolsillo ' + nb : '',
   ].filter(Boolean).join(' y ');
-  const nota = [parcial ? (detalle[0].toUpperCase() + detalle.slice(1)) + ' de ' + plata(it.valor) : '', it.descuentos ? plata(it.base) + ' menos ' + it.descuentos.map((x) => x.nombre.toLowerCase()).join(', ') : '', it.vieneDe ? 'Viene de ' + it.vieneDe : '', it.nota].filter(Boolean).join('. ');
+  const nota = [parcial ? (detalle[0].toUpperCase() + detalle.slice(1)) + ' de ' + plata(it.valor) : '', it.descuentos ? plata(it.base) + ' menos ' + it.descuentos.map((x) => x.nombre).join(', ') : '', it.vieneDe ? 'Viene de ' + it.vieneDe : '', it.nota].filter(Boolean).join('. ');
   const deuda = deudaDe(estado, it.deudaId);
   const meta = metaDe(estado, it.metaId);
   return html`<li class="fila" data-id=${it.id}>

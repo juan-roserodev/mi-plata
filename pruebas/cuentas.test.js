@@ -396,15 +396,22 @@ describe('próximo mes', () => {
   test('al empezar se puede marcar de una vez el pago que llegó', () => {
     const plan = M.armarPlan(s);
     const queda = tot(s).cuenta;
-    V.empezarMes(s, { banco: queda + 1950000, recibidos: [{ id: 'f1', valor: 1950000 }], inicio: '2026-12-24', fin: '2027-01-29' });
+    V.empezarMes(s, { banco: queda + 1950000, recibidos: [{ clave: 'f:f1', valor: 1950000 }], inicio: '2026-12-24', fin: '2027-01-29' });
     assert.equal(tot(s).cuenta, queda + 1950000);
     assert.equal(tot(s).libre, plan.libre - 50000); // llegaron 50.000 menos de lo esperado
     assert.equal(M.mesDe(s).items.find((i) => i.fijoId === 'f1').hecho, true);
   });
+  test('también si lo que llegó era solo de ese mes', () => {
+    V.cambiarPlan(s, (p) => { p.valores.f1 = { fuera: true }; p.extras.push({ id: 'x1', tipo: 'entra', nombre: 'Liquidación', nota: '', valor: 3000000 }); });
+    const plan = M.armarPlan(s);
+    V.empezarMes(s, { banco: tot(s).cuenta + 3000000, recibidos: [{ clave: 'x:x1', valor: 3000000 }], inicio: '2026-12-24', fin: '2027-01-29' });
+    assert.equal(tot(s).libre, plan.libre);
+    assert.equal(M.mesDe(s).items.find((i) => i.nombre === 'Liquidación').hecho, true);
+  });
   test('si ya gastaste parte del pago nuevo, queda anotado en el mes nuevo', () => {
     const plan = M.armarPlan(s);
     const queda = tot(s).cuenta;
-    V.empezarMes(s, { banco: 1900000, recibidos: [{ id: 'f1', valor: 2000000 }], inicio: '2026-12-24', fin: '2027-01-29' });
+    V.empezarMes(s, { banco: 1900000, recibidos: [{ clave: 'f:f1', valor: 2000000 }], inicio: '2026-12-24', fin: '2027-01-29' });
     assert.equal(tot(s).cuenta, 1900000);
     assert.equal(tot(s).gastado, 100000);
     assert.equal(tot(s).libre, plan.libre - queda - 100000);

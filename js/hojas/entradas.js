@@ -59,7 +59,7 @@ export function hojaRecibir(id, { paso = false } = {}) {
   const monto = montoGrande(falta, { 'aria-label': '¿Cuánto te llegó?' });
   const mes = mesDe(estado);
   // Si es para pagar una deuda, o la nota nombra un bolsillo, se sugiere ese.
-  const paraDeuda = it.paraDeuda && mes.items.find((i) => i.tipo === 'sale' && i.deudaId === it.paraDeuda && pendiente(i));
+  const paraDeuda = it.paraDeuda && mes.items.filter((i) => i.tipo === 'sale' && i.deudaId === it.paraDeuda && pendiente(i)).sort((a, b) => porSepararDe(b) - porSepararDe(a))[0];
   const nota = sinTildes(it.nota);
   const conNota = bolsillosDe(mes).find((b) => nota.includes(sinTildes(b.nombre)));
   const guardar = campoGuardar(monto, paraDeuda ? (paraDeuda.bolsilloNombre ? 'b:' + paraDeuda.bolsilloNombre : 'i:' + paraDeuda.id) : conNota ? 'b:' + conNota.nombre : '');

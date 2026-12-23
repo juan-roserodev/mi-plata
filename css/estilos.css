@@ -374,7 +374,7 @@ details.card[open] > summary::after { content: "Ocultar"; }
 
 /* Barras por categoría */
 .cat-barras { display: flex; flex-direction: column; gap: 4px; }
-.cat-barra { display: grid; grid-template-columns: 7rem minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 34px; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); border: 0; border-radius: 10px; background: none; font-size: .86rem; text-align: left; }
+.cat-barra { display: grid; grid-template-columns: 7.8rem minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 34px; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); border: 0; border-radius: 10px; background: none; font-size: .86rem; text-align: left; }
 .cat-barra[aria-pressed="true"] { background: var(--panel-2); font-weight: 650; }
 .cat-lab { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cat-lab .ico { width: 17px; height: 17px; color: var(--muted); stroke-width: 1.8; }
@@ -384,6 +384,7 @@ details.card[open] > summary::after { content: "Ocultar"; }
 /* Plan del próximo mes */
 .plan-fila { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .plan-fila:last-child { border-bottom: 0; }
+.plan-fila > .ico { width: 18px; height: 18px; margin: 0 2px; color: var(--muted); }
 .plan-fila > input { width: 22px; height: 22px; margin: 0; accent-color: var(--libre); }
 .plan-fila .linea-txt { background: none; border: 0; padding: 0; text-align: left; }
 .plan-fila.fuera .linea-txt, .plan-fila.fuera .linea-val { opacity: .5; }

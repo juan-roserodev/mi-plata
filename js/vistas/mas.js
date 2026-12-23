@@ -46,7 +46,7 @@ export function vistaFijos() {
   const fila = (f) => {
     const d = deudaDe(estado, f.deudaId);
     const m = metaDe(estado, f.metaId);
-    const nota = [f.pausado ? 'En pausa' : '', f.descuentos ? plata(f.base) + ' menos ' + f.descuentos.map((x) => x.nombre.toLowerCase()).join(', ') : '', d ? 'Abona a ' + d.nombre : m ? 'Va a ' + m.nombre : '', f.nota].filter(Boolean).join('. ');
+    const nota = [f.pausado ? 'En pausa' : '', f.descuentos ? plata(f.base) + ' menos ' + f.descuentos.map((x) => x.nombre).join(', ') : '', d ? 'Abona a ' + d.nombre : m ? 'Va a ' + m.nombre : '', f.nota].filter(Boolean).join('. ');
     return html`<button type="button" class=${'linea sin-ico' + (f.pausado ? ' pausado' : '')} onclick=${() => hojaFijo(f.tipo, f.id)}><span class="linea-txt"><b>${f.nombre}</b>${nota ? html`<span>${nota}</span>` : ''}</span><span class="linea-val">${plata(f.valor)}</span></button>`;
   };
   const lista = (nombre, tipo, agregar) => html`<section class="card">${titulo(nombre, plata(total(tipo)))}

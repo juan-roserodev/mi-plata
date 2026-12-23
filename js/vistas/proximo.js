@@ -60,14 +60,14 @@ function fila(f) {
     else notas.push(f.repetida ? 'Lo de este mes, que aún no pagas' : 'Te falta de este mes');
   }
   if (f.cubierto > 0) notas.push('Ya tienes ' + plata(f.cubierto) + ' apartados en el bolsillo ' + nombreBolsillo(f.ref));
-  if (f.ref.descuentos) notas.push(plata(f.ref.base) + ' menos ' + f.ref.descuentos.map((d) => d.nombre.toLowerCase() + ' ' + plata(d.valor)).join(', '));
+  if (f.ref.descuentos) notas.push(plata(f.ref.base) + ' menos ' + f.ref.descuentos.map((d) => d.nombre + ' ' + plata(d.valor)).join(', '));
   if (f.cambiada) notas.push('Cambiado solo para ese mes');
   if (f.origen === 'extra') notas.push('Solo ese mes');
   if (f.ref.nota && f.origen !== 'pendiente') notas.push(f.ref.nota);
   const abrir = f.origen === 'fijo' ? () => hojaPlanFijo(f) : f.origen === 'extra' ? () => hojaPlanExtra(f.ref.tipo, f.ref.id) : null;
   const texto = [html`<b>${f.nombre}</b>`, notas.length ? html`<span>${notas.join('. ')}</span>` : ''];
   return html`<div class=${'plan-fila' + (f.incluida ? '' : ' fuera')} data-clave=${f.clave}>
-    ${f.origen === 'extra' ? html`<span></span>` : html`<input type="checkbox" checked=${f.incluida} aria-label=${'Contar ' + f.nombre} onchange=${(e) => marcar(f, e.currentTarget.checked)}>`}
+    ${f.origen === 'extra' ? icono('editar') : html`<input type="checkbox" checked=${f.incluida} aria-label=${'Contar ' + f.nombre} onchange=${(e) => marcar(f, e.currentTarget.checked)}>`}
     ${abrir ? html`<button type="button" class="linea-txt" onclick=${abrir}>${texto}</button>` : html`<span class="linea-txt">${texto}</span>`}
     <span class=${'linea-val' + (f.valor > 0 ? '' : ' apagado')}>${plata(f.valor || f.guardado)}</span></div>`;
 }

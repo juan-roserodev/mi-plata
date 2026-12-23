@@ -391,7 +391,7 @@ export function cambiarPlan(s, fn) {
 
 /** Cierra el mes y arranca el siguiente con lo que dice el plan.
     banco: lo que dice tu banco que tienes disponible ahora.
-    recibidos: las entradas fijas que ya te llegaron, [{ id, valor }]; vienen incluidas en `banco`. */
+    recibidos: lo del plan que ya te llegó, [{ clave, valor }]; viene incluido en `banco`. */
 export function empezarMes(s, { banco, recibidos = [], inicio, fin, nombre }) {
   const hoy = hoyISO();
   const viejo = mesDe(s);
@@ -432,9 +432,11 @@ export function empezarMes(s, { banco, recibidos = [], inicio, fin, nombre }) {
     return y;
   };
   const deDeuda = (f) => ({ nombre: f.ref.nombre, deudaId: f.ref.id, valor: f.valor, ...(f.modo === 'todo' ? { auto: 'saldo' } : f.modo === 'extracto' ? { auto: 'extracto' } : {}) });
+  const porClave = {};
   const convertir = { fijo: deFijo, extra: deExtra, pendiente: dePendiente, deuda: deDeuda };
   ['entra', 'paga', 'deuda', 'ahorro'].forEach((sec) => incluidas.filter((f) => f.seccion === sec && f.valor + (f.guardado || 0) > 0).forEach((f) => {
     if (f.valor > 0 || f.origen !== 'deuda') poner(sec === 'entra' ? 'entra' : 'sale', convertir[f.origen](f));
+    if (sec === 'entra') porClave[f.clave] = nuevo.items[nuevo.items.length - 1];
     if (f.guardado > 0 && f.origen === 'deuda') conBolsillos(f, nuevo.items[nuevo.items.length - 1]);
   }));
   /** Los bolsillos de una deuda siguen siendo los mismos del banco: uno va en su pago y cada otro en un abono aparte. */
@@ -456,7 +458,7 @@ export function empezarMes(s, { banco, recibidos = [], inicio, fin, nombre }) {
   s.meses.push(nuevo);
   s.mesActual = nuevo.id;
   s.plan = null;
-  recibidos.forEach((r) => { const it = nuevo.items.find((i) => i.fijoId === r.id && i.tipo === 'entra' && !i.vieneDe); if (it) recibir(s, it, { monto: r.valor, completo: true }); });
+  recibidos.forEach((r) => { if (porClave[r.clave]) recibir(s, porClave[r.clave], { monto: r.valor, completo: true }); });
   // Si ya hay menos de lo que te llegó, es que gastaste algo antes de empezar el mes.
   if (quedaba < 0) nuevo.gastos.push({ id: nuevoId('g'), fecha: hoy, categoria: 'Otro', nota: 'Gastos sin anotar (al empezar el mes)', valor: -quedaba, creado: Date.now() });
   sincronizar(s);
