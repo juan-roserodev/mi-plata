@@ -30,6 +30,25 @@ export const entero = (v) => Math.round(Number(v) || 0);
 export const suma = (xs, f = (x) => x) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 export const entre = (v, min, max) => Math.max(min, Math.min(max, v));
 
+/* ---------- Billetes ---------- */
+/** Los billetes de Colombia, en miles. Cada uno tiene su color en toda la app (css/estilos.css). */
+export const BILLETES = [100, 50, 20, 10, 5, 2];
+const COLORES = { 100: ['verde', 'verdes'], 50: ['morado', 'morados'], 20: ['naranja', 'naranjas'], 10: ['rojo', 'rojos'], 5: ['café', 'cafés'], 2: ['azul', 'azules'] };
+/** Con cuántos billetes de cada uno se arma ese valor: { grupos: [[100, 6], [50, 1]], monedas }. */
+export function enBilletes(v) {
+  let resto = Math.max(0, entero(v));
+  const grupos = BILLETES.map((n) => { const c = Math.floor(resto / (n * 1000)); resto -= c * n * 1000; return [n, c]; }).filter(([, c]) => c > 0);
+  return { grupos, monedas: resto };
+}
+/** El billete más grande que cabe en ese valor. Lo que no llega a 2.000 va con el de 2. */
+export const billeteDe = (v) => BILLETES.find((n) => v >= n * 1000) || 2;
+/** «6 verdes, 1 morado y monedas». */
+export function fraseBilletes(v) {
+  const { grupos, monedas } = enBilletes(v);
+  if (!grupos.length) return monedas ? 'Solo te quedan monedas' : '';
+  return listaNatural([...grupos.map(([n, c]) => plural(c, ...COLORES[n])), ...(monedas >= 500 ? ['monedas'] : [])]);
+}
+
 /* ---------- Fechas (siempre como texto 'AAAA-MM-DD', hora local) ---------- */
 let hoyFijo = null;
 /** Solo para pruebas: deja quieto el día de «hoy». */

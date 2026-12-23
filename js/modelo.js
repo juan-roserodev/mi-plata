@@ -251,6 +251,9 @@ export function totales(mes, hoy = hoyISO()) {
   const desde = hoy > mes.inicio ? hoy : mes.inicio;
   t.dias = Math.max(0, diasEntre(desde, mes.fin) + 1);
   t.porDia = t.libre > 0 ? Math.floor(t.libre / Math.max(1, t.dias)) : 0;
+  // Hoy: tu parte del día, menos lo que ya gastaste hoy. Lo de mañana en adelante no cambia por eso.
+  t.gastadoHoy = suma(mes.gastos.filter((g) => g.fecha === hoy), (g) => g.valor);
+  t.hoy = Math.min(t.libre, Math.floor((t.libre + t.gastadoHoy) / Math.max(1, t.dias)) - t.gastadoHoy);
   return t;
 }
 

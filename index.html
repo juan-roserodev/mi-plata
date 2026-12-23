@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Organiza la plata del mes: pagos, entradas, gastos, bolsillos, tarjeta de crédito y metas de ahorro. Se instala como app y funciona sin internet.">
-  <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#E4E9F0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1526" media="(prefers-color-scheme: dark)">
   <title>Mi plata</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/estilos.css">
   <link rel="modulepreload" href="js/util.js">
   <link rel="modulepreload" href="js/modelo.js">
@@ -25,24 +26,32 @@
     <div class="marca">
       <h1>Mi plata</h1>
       <p class="periodo" id="periodo"></p>
-      <div class="marca-btns">
-        <button type="button" class="ico-btn" id="btn-nube" hidden></button>
-        <button type="button" class="ico-btn" id="btn-ocultar"></button>
-      </div>
+      <button type="button" class="ico-btn" id="btn-nube" hidden></button>
+      <button type="button" class="ico-btn" id="btn-ocultar"></button>
     </div>
-    <div class="kpis">
-      <button type="button" class="kpi" id="kpi-cuenta" aria-haspopup="dialog">
-        <span class="kpi-lab"><i class="punto c-cuenta"></i>Disponible</span>
-        <span class="kpi-val num">—</span>
-        <span class="kpi-sub"></span>
-        <span class="kpi-delta" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="kpi" id="kpi-libre" aria-haspopup="dialog">
-        <span class="kpi-lab"><i class="punto c-libre"></i>Libre para gastar</span>
-        <span class="kpi-val num">—</span>
-        <span class="kpi-sub"></span>
-        <span class="kpi-delta" aria-hidden="true"></span>
-      </button>
+    <div class="billetera" id="billetera">
+      <div class="pila-billetes" id="billetes" aria-hidden="true"></div>
+      <div class="solapa" id="solapa">
+        <svg class="cuero" aria-hidden="true"><path class="tela"/><path class="hilo"/></svg>
+        <button type="button" class="kpi" id="kpi-libre" aria-haspopup="dialog">
+          <span class="kpi-lab">Libre para gastar</span>
+          <span class="kpi-val num">—</span>
+          <span class="kpi-sub"></span>
+          <span class="kpi-delta" aria-hidden="true"></span>
+        </button>
+        <div class="ranuras">
+          <button type="button" class="kpi" id="kpi-cuenta" aria-haspopup="dialog">
+            <span class="kpi-lab">Disponible</span>
+            <span class="kpi-val num">—</span>
+            <span class="kpi-delta" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="kpi" id="kpi-bolsillos" data-go="bolsillos">
+            <span class="kpi-lab">En bolsillos</span>
+            <span class="kpi-val num">—</span>
+            <span class="kpi-delta" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </header>

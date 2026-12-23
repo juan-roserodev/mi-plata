@@ -13,7 +13,7 @@ const sw = leer('sw.js');
 const guardados = [...sw.slice(sw.indexOf('const ARCHIVOS'), sw.indexOf('];')).matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]);
 
 test('sw.js guarda todos los archivos de la app, y ninguno de más', () => {
-  const esperados = ['index.html', 'manifest.webmanifest', ...js, ...dentro('css'), ...dentro('icons')];
+  const esperados = ['index.html', 'manifest.webmanifest', ...js, ...dentro('css'), ...dentro('fonts').filter((a) => a.endsWith('.woff2')), ...dentro('icons')];
   assert.deepEqual([...guardados].sort(), esperados.sort());
 });
 test('sw.js y app.js dicen la misma versión', () => {

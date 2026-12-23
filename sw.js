@@ -2,10 +2,10 @@
    Al instalarse guarda todos los archivos de su versión juntos, y siempre responde con esos.
    Para publicar una versión nueva hay que subir el número: el navegador la baja en segundo plano y
    la app se actualiza sola. */
-const VERSION = 'mi-plata-v12';
+const VERSION = 'mi-plata-v13';
 const ARCHIVOS = [
-  './', './index.html', './css/estilos.css', './manifest.webmanifest',
-  './js/app.js', './js/avisos.js', './js/categorias.js', './js/config.js', './js/dom.js', './js/ejemplo.js', './js/estado.js', './js/iconos.js',
+  './', './index.html', './css/estilos.css', './css/ondas.svg', './fonts/archivo.woff2', './manifest.webmanifest',
+  './js/app.js', './js/avisos.js', './js/billetes.js', './js/categorias.js', './js/config.js', './js/dom.js', './js/ejemplo.js', './js/estado.js', './js/iconos.js',
   './js/instalar.js', './js/modelo.js', './js/movimientos.js', './js/novedades.js', './js/nube.js', './js/respaldo.js', './js/util.js',
   './js/hojas/anotar.js', './js/hojas/bolsillos.js', './js/hojas/comunes.js', './js/hojas/deudas.js', './js/hojas/entradas.js', './js/hojas/mes.js', './js/hojas/metas.js', './js/hojas/pagos.js',
   './js/vistas/cuadrar.js', './js/vistas/datos.js', './js/vistas/deudas.js', './js/vistas/entradas.js', './js/vistas/gastos.js', './js/vistas/inicio.js', './js/vistas/mas.js', './js/vistas/metas.js', './js/vistas/pagos.js', './js/vistas/proximo.js',

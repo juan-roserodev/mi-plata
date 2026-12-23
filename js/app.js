@@ -13,9 +13,10 @@ import { alCambiar, cargar, estado, pref, reemplazar, sePuedeGuardar } from './e
 import { icono } from './iconos.js';
 import { prepararInstalacion } from './instalar.js';
 import { mesDe, totales } from './modelo.js';
-import { fechaCorta, hoyISO, ocultarPlata, plata, plataConSigno, plataOculta } from './util.js';
+import { formaBilletera, pintarPila } from './billetes.js';
+import { fechaCorta, fraseBilletes, hoyISO, ocultarPlata, plata, plataConSigno, plataOculta } from './util.js';
 import * as nube from './nube.js';
-import { hojaAnotar, hojaGasto } from './hojas/anotar.js';
+import { hojaAnotar, hojaGasto, hojaMeLlego } from './hojas/anotar.js';
 import { hojaNovedades } from './novedades.js';
 import { vistaInicio } from './vistas/inicio.js';
 import { vistaBolsillos, vistaPagos } from './vistas/pagos.js';
@@ -38,6 +39,7 @@ const VISTAS = {
 const PRINCIPALES = ['inicio', 'pagos', 'entradas', 'gastos', 'mas'];
 const APODOS = { mesnuevo: 'proximo' }; // direcciones de versiones anteriores
 const CON_ANOTAR = [...PRINCIPALES, 'bolsillos'];
+const BOTONES = { gastos: ['Gasté', () => hojaGasto()], entradas: ['Me llegó', () => hojaMeLlego()] }; // en las demás, «Anotar»
 let vista = 'inicio';
 let diaPintado = '';
 
@@ -50,6 +52,14 @@ function ir(nombre, { guardar = true, arriba = true } = {}) {
   try { history[guardar && !PRINCIPALES.includes(vista) ? 'pushState' : 'replaceState'](null, '', '#' + vista); } catch (e) { /* algunos visores no dejan cambiar la dirección */ }
 }
 
+// En Inicio, el botón de abajo solo sale cuando los cuatro de la billetera ya quedaron arriba.
+const vigia = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => document.body.classList.toggle('sin-botones', !e.isIntersecting && e.boundingClientRect.top < 0)) : null;
+function vigilarBotones(botones) {
+  if (!vigia) return;
+  vigia.disconnect();
+  if (botones) vigia.observe(botones);
+}
+
 /** Pinta la vista actual, dejando abiertos los plegables que la persona abrió. */
 function pintarVista() {
   const caja = $('#vista');
@@ -60,17 +70,22 @@ function pintarVista() {
   const conEjemplo = estado.ejemplo ? html`<div class="franja ejemplo"><span>Estás viendo datos de ejemplo.</span><button type="button" class="pill suave" onclick=${() => { reemplazar(null); ir('inicio'); }}>Salir</button></div>` : '';
   poner(caja, conEjemplo, VISTAS[vista][0]());
   caja.dataset.vista = vista;
+  document.body.dataset.vista = vista;
   document.body.dataset.anotar = CON_ANOTAR.includes(vista) ? 'si' : 'no';
+  $('#anotar span').textContent = (BOTONES[vista] || ['Anotar'])[0];
+  vigilarBotones($('.acciones', caja));
   $$('details', caja).forEach((d) => { if (abiertos.includes(clave(d))) d.open = true; });
   $$('.tab').forEach((t) => { if (t.dataset.tab === VISTAS[vista][1]) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
 }
 
-/* ---------- Encabezado ---------- */
+/* ---------- La billetera ---------- */
+// En Inicio está abierta, con tu libre en billetes. En las demás pantallas queda doblada arriba.
 let antes = null;
 function pintarNumero(caja, valor, previo, animar) {
   const num = $('.kpi-val', caja);
   cancelAnimationFrame(caja._cuadro);
   num.classList.toggle('neg', valor < 0);
+  caja.style.setProperty('--letras', plata(valor).length); // un número largo va más chiquito
   if (!animar || previo == null || previo === valor || plataOculta() || matchMedia('(prefers-reduced-motion: reduce)').matches) { num.textContent = plata(valor); return; }
   let t0 = null;
   const paso = (ts) => {
@@ -80,12 +95,30 @@ function pintarNumero(caja, valor, previo, animar) {
     if (p < 1) caja._cuadro = requestAnimationFrame(paso);
   };
   caja._cuadro = requestAnimationFrame(paso);
-  $('.kpi-delta', caja).textContent = plataConSigno(valor - previo);
-  caja.classList.remove('sube', 'baja');
-  caja.classList.add(valor > previo ? 'sube' : 'baja');
-  $('.kpi-delta', caja).classList.add('ver');
+  const delta = $('.kpi-delta', caja);
+  delta.textContent = plataConSigno(valor - previo);
+  delta.classList.toggle('baja', valor < previo);
+  delta.classList.add('ver');
   clearTimeout(caja._reloj);
-  caja._reloj = setTimeout(() => { caja.classList.remove('sube', 'baja'); $('.kpi-delta', caja).classList.remove('ver'); }, 2400);
+  caja._reloj = setTimeout(() => delta.classList.remove('ver'), 2400);
+}
+
+function pintarBilletes(t, animar) {
+  const caja = $('#billetera');
+  const oculta = plataOculta();
+  caja.classList.toggle('vacia', oculta || t.libre === 0);
+  caja.classList.toggle('faltan', t.libre < 0);
+  // En un celular bajito los billetes se juntan, para que los botones no queden tapados.
+  const espacio = Math.min(196, Math.max(96, window.innerHeight - 500));
+  pintarPila($('#billetes'), oculta ? 0 : Math.abs(t.libre), { espacio, animar: animar && !document.hidden });
+  $('#kpi-libre .kpi-sub').textContent = oculta ? '' : t.libre < 0 ? 'Es lo que te falta para cubrir el mes' : t.libre === 0 ? 'Tu billetera está vacía' : fraseBilletes(t.libre);
+}
+function medirCuero() {
+  const s = $('#solapa');
+  if (!s.clientWidth) return;
+  const f = formaBilletera(s.clientWidth, s.clientHeight);
+  $('.tela', s).setAttribute('d', f.tela);
+  $('.hilo', s).setAttribute('d', f.hilo);
 }
 
 function pintarEncabezado(animar) {
@@ -95,15 +128,15 @@ function pintarEncabezado(animar) {
   if (!estado) { $('#periodo').textContent = ''; antes = null; return; }
   const mes = mesDe(estado);
   const t = totales(mes);
-  $('#periodo').textContent = fechaCorta(mes.inicio) + ' – ' + fechaCorta(mes.fin);
-  pintarNumero($('#kpi-cuenta'), t.cuenta, antes && antes.cuenta, animar);
+  $('#periodo').textContent = fechaCorta(mes.inicio) + ' a ' + fechaCorta(mes.fin);
   pintarNumero($('#kpi-libre'), t.libre, antes && antes.libre, animar);
-  $('#kpi-cuenta .kpi-sub').textContent = t.bolsillos ? '+ ' + plata(t.bolsillos) + ' en bolsillos' : '';
-  $('#kpi-libre .kpi-sub').textContent = t.libre > 0 ? plata(t.porDia) + ' al día' : t.libre < 0 ? 'Te pasaste este mes' : '';
+  pintarNumero($('#kpi-cuenta'), t.cuenta, antes && antes.cuenta, animar);
+  pintarNumero($('#kpi-bolsillos'), t.bolsillos, antes && antes.bolsillos, animar);
+  pintarBilletes(t, animar && !!antes);
   const globo = (id, n) => { $(id).textContent = String(n); $(id).hidden = !n; };
   globo('#globo-pagos', t.nPorSeparar);
   globo('#globo-entradas', t.nPorRecibir);
-  antes = { cuenta: t.cuenta, libre: t.libre };
+  antes = { cuenta: t.cuenta, libre: t.libre, bolsillos: t.bolsillos };
 }
 
 function pintarNube() {
@@ -127,9 +160,9 @@ function hojaCuentas() {
   const t = totales(mesDe(estado));
   const linea = (op, texto, valor, clase = '') => html`<div class=${clase}><dt><span class="op">${op}</span>${texto}</dt><dd>${plata(valor)}</dd></div>`;
   abrirHoja('¿De dónde salen estos números?', html`<div class="pila">
-    <div class="bloque"><div class="card-head"><b><i class="punto c-cuenta"></i> Disponible</b><b class="num">${plata(t.cuenta)}</b></div><p class="ayuda-txt">Lo que tienes hoy en la cuenta, sin contar bolsillos. Debe ser igual a lo que dice tu banco.</p>
+    <div class="bloque"><div class="card-head"><b>Disponible</b><b class="num">${plata(t.cuenta)}</b></div><p class="ayuda-txt">Lo que tienes hoy en la cuenta, sin contar bolsillos. Debe ser igual a lo que dice tu banco.</p>
       <dl class="recibo">${linea('+', 'Te ha llegado', t.recibido)}${linea('−', 'Has pagado', t.pagado)}${linea('−', 'Guardaste en bolsillos', t.bolsillos)}${linea('−', 'Has gastado', t.gastado)}${linea('=', 'Disponible', t.cuenta, 'total')}</dl></div>
-    <div class="bloque"><div class="card-head"><b><i class="punto c-libre"></i> Libre para gastar</b><b class="num">${plata(t.libre)}</b></div><p class="ayuda-txt">Lo que te queda cuando llegue todo lo que esperas y pagues todo lo que falta.</p>
+    <div class="bloque"><div class="card-head"><b>Libre para gastar</b><b class="num">${plata(t.libre)}</b></div><p class="ayuda-txt">Lo que te queda cuando llegue todo lo que esperas y pagues todo lo que falta.</p>
       <dl class="recibo">${linea('', 'Disponible', t.cuenta)}${linea('+', 'Te va a llegar', t.porRecibir)}${linea('−', 'Te falta pagar', t.porPagar)}${linea('=', 'Libre', t.libre, 'total')}</dl></div>
     <button type="button" class="btn sec" onclick=${() => { cerrarHoja(); ir('cuadrar'); }}>${icono('cuadrar')}Cuadrar con el banco</button></div>`);
 }
@@ -137,7 +170,7 @@ function hojaCuentas() {
 /* ---------- Eventos ---------- */
 $$('.tab').forEach((t) => { t.prepend(icono(t.dataset.tab)); t.addEventListener('click', () => ir(t.dataset.tab)); });
 $('#anotar').prepend(icono('sumar'));
-$('#anotar').addEventListener('click', hojaAnotar);
+$('#anotar').addEventListener('click', () => (BOTONES[vista] || [0, hojaAnotar])[1]());
 $('#kpi-cuenta').addEventListener('click', hojaCuentas);
 $('#kpi-libre').addEventListener('click', hojaCuentas);
 $('#btn-nube').addEventListener('click', () => (nube.info().fase === 'conflicto' ? hojaConflicto() : ir('datos')));
@@ -168,7 +201,7 @@ document.addEventListener('nube', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoyISO() && !hojaAbierta()) pintarTodo(false); });
 
 /* ---------- Versiones nuevas ---------- */
-const VERSION = 'mi-plata-v12'; // la misma de sw.js
+const VERSION = 'mi-plata-v13'; // la misma de sw.js
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   const primeraVez = !navigator.serviceWorker.controller;
@@ -195,6 +228,7 @@ alCambiar((animar) => {
   if (!estado && vista !== 'inicio') { vista = 'inicio'; try { history.replaceState(null, '', '#inicio'); } catch (e) { /* algunos visores no dejan cambiar la dirección */ } }
   pintarTodo(animar);
 });
+if ('ResizeObserver' in window) new ResizeObserver(medirCuero).observe($('#solapa'));
 const pedida = location.hash.slice(1);
 pintarEncabezado(false);
 ir(pedida === 'gasto' ? 'gastos' : pedida || 'inicio', { guardar: false });

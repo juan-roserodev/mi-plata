@@ -6,7 +6,7 @@ import { icono } from '../iconos.js';
 import { gastosDe, mesDe, porCategoria, totales } from '../modelo.js';
 import { fechaCorta, fechaHablada, hoyISO, plata, suma } from '../util.js';
 import { hojaEditarGasto, hojaGasto } from '../hojas/anotar.js';
-import { barraLibre } from './inicio.js';
+import { billeteGasto } from '../billetes.js';
 
 const filtro = { origen: 'todos', categoria: '' };
 const ORIGENES = [['todos', 'Todos'], ['libre', 'Disponible'], ['tarjeta', 'Tarjeta'], ['bolsillo', 'Bolsillos']];
@@ -23,7 +23,6 @@ export function vistaGastos() {
   const visibles = deOrigen.filter((g) => !filtro.categoria || g.categoria === filtro.categoria);
   return [
     html`<section class="card"><div><p class="ceja">Te queda libre para gastar</p><p class=${'grande num' + (t.libre < 0 ? ' neg' : '')}>${plata(t.libre)}</p></div>
-      ${barraLibre(t)}
       <p class="ayuda-txt">Gastaste <b>${plata(t.gastado)}</b> de tu libre de ${plata(t.libreMes)}.${t.libre > 0 ? ' Te alcanza con unos ' + plata(t.porDia) + ' al día hasta el ' + fechaCorta(mes.fin) + '.' : ''}</p>
       <button type="button" class="btn" onclick=${() => hojaGasto()}>${icono('sumar')}Anotar un gasto</button></section>`,
     todos.length ? html`<section class="card">${titulo('En qué se te va la plata', plata(suma(deOrigen, (g) => g.valor)))}
@@ -31,7 +30,7 @@ export function vistaGastos() {
       ${barrasCategorias(porCategoria(deOrigen), (c) => { filtro.categoria = filtro.categoria === c ? '' : c; repintar(); }, filtro.categoria)}
       <p class="ayuda-txt">Toca una categoría para ver solo esos gastos.</p></section>` : '',
     html`<section class="card">${titulo(filtro.categoria || 'Tus gastos', filtro.categoria ? html`<button type="button" class="link" onclick=${() => { filtro.categoria = ''; repintar(); }}>Ver todos</button>` : '')}
-      ${visibles.length ? html`<div class="lista">${porDias(visibles)}</div>` : vacio('Todavía no has anotado gastos este mes.')}</section>`,
+      ${visibles.length ? html`<div class="pila">${porDias(visibles)}</div>` : vacio('Todavía no has anotado gastos este mes.')}</section>`,
     comoSeUsa([
       paso`Toca ${'Anotar un gasto'}: escribe cuánto, toca en qué fue y listo.`,
       paso`En ${'¿Con qué pagaste?'} escoge si salió de tu disponible, de un bolsillo o de la tarjeta de crédito.`,
@@ -54,14 +53,19 @@ export function barrasCategorias(tot, alTocar, elegida) {
   })}</div>`;
 }
 
+/** Un gasto en una lista. Con conDia, dice cuándo fue. */
+export function filaGasto(g, { conDia = false } = {}) {
+  const sub = [
+    g.nota ? g.categoria : '',
+    g.clase === 'tarjeta' ? 'con ' + g.tarjeta : g.clase === 'bolsillo' ? 'del bolsillo ' + g.bolsillo : '',
+    conDia ? fechaHablada(g.fecha).toLowerCase() : '',
+  ].filter(Boolean).join(', ');
+  return html`<button type="button" class="linea" onclick=${() => hojaEditarGasto(g.id)}>${billeteGasto(g)}<span class="linea-txt"><b>${g.nota || g.categoria}</b>${sub ? html`<span>${sub}</span>` : ''}</span><span class="linea-val">${plata(g.valor)}</span></button>`;
+}
+
 function porDias(gastos) {
   const hoy = hoyISO();
   const dias = [];
   gastos.forEach((g) => { const u = dias[dias.length - 1]; if (u && u.fecha === g.fecha) u.gastos.push(g); else dias.push({ fecha: g.fecha, gastos: [g] }); });
-  return dias.flatMap((d) => [
-    html`<p class="dia"><span>${fechaHablada(d.fecha, hoy)}</span><span class="num">${plata(suma(d.gastos, (g) => g.valor))}</span></p>`,
-    ...d.gastos.map((g) => html`<button type="button" class="linea" onclick=${() => hojaEditarGasto(g.id)}><span class="linea-ico">${icono(iconoCategoria(g.categoria))}</span>
-      <span class="linea-txt"><b>${g.nota || g.categoria}</b><span>${[g.nota ? g.categoria : '', g.clase === 'tarjeta' ? 'con ' + g.tarjeta : g.clase === 'bolsillo' ? 'del bolsillo ' + g.bolsillo : ''].filter(Boolean).join(' · ')}</span></span>
-      <span class="linea-val">${plata(g.valor)}</span></button>`),
-  ]);
+  return dias.map((d) => html`<div class="lista"><h3 class="dia">${fechaHablada(d.fecha, hoy)}<span class="num">${plata(suma(d.gastos, (g) => g.valor))}</span></h3>${d.gastos.map((g) => filaGasto(g))}</div>`);
 }

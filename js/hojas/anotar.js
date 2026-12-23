@@ -22,26 +22,27 @@ export function hojaAnotar() {
   abrirHoja('¿Qué pasó con tu plata?', opciones([
     { icono: 'gastos', titulo: 'Gasté', detalle: 'Comida, transporte, un antojo…', color: 'cuenta', al: () => hojaGasto({ paso: true }) },
     { icono: 'tarjeta', titulo: 'Compré con la tarjeta de crédito', detalle: 'Suma a lo que debes y la pagas después', color: 'deuda', al: () => (conTarjeta ? hojaGasto({ con: 'd:' + conTarjeta.id, paso: true }) : hojaDeuda(null, { clase: 'tarjeta', paso: true })) },
-    { icono: 'listo', titulo: 'Pagué una cuenta', detalle: porPagar.length ? plural(porPagar.length, 'pago pendiente', 'pagos pendientes') + ' este mes' : 'De tu lista de pagos del mes', color: 'libre', al: elegirPago },
-    { icono: 'recibir', titulo: 'Me llegó plata', detalle: porRecibir.length ? 'Esperas ' + plata(porRecibir.reduce((t, i) => t + porRecibirDe(i), 0)) : 'Salario, turnos, algo que te debían', color: 'libre', al: elegirEntrada },
-    { icono: 'bolsillo', titulo: 'Moví plata de un bolsillo', detalle: 'Metí, saqué o la pasé a otro', color: 'bolsillo', al: elegirBolsillo },
+    { icono: 'listo', titulo: 'Pagué una cuenta', detalle: porPagar.length ? plural(porPagar.length, 'pago pendiente', 'pagos pendientes') + ' este mes' : 'De tu lista de pagos del mes', color: 'libre', al: hojaPague },
+    { icono: 'recibir', titulo: 'Me llegó plata', detalle: porRecibir.length ? 'Esperas ' + plata(porRecibir.reduce((t, i) => t + porRecibirDe(i), 0)) : 'Salario, turnos, algo que te debían', color: 'libre', al: hojaMeLlego },
+    { icono: 'bolsillo', titulo: 'Moví plata de un bolsillo', detalle: 'Metí, saqué o la pasé a otro', color: 'bolsillo', al: hojaMoviBolsillo },
   ]));
 }
 
-function elegirPago() {
+/** «Pagué», «Me llegó» y «Bolsillo»: primero preguntan cuál. */
+export function hojaPague() {
   const items = mesDe(estado).items.filter((i) => i.tipo === 'sale' && pendiente(i)).sort((a, b) => a.orden - b.orden);
   pasoHoja('¿Qué pagaste?', html`<div class="pila">
     ${items.length ? opciones(items.map((i) => ({ icono: i.deudaId ? 'tarjeta' : i.metaId ? 'meta' : 'pagos', color: i.deudaId ? 'deuda' : i.metaId ? 'ahorro' : '', titulo: i.nombre, valor: plata(restoDe(i)), al: () => hojaPagar(i.id, { paso: true }) }))) : html`<p class="ayuda-txt">No tienes pagos pendientes este mes.</p>`}
     <button type="button" class="link" onclick=${() => hojaGasto({ paso: true })}>${icono('gastos')}No está en la lista: anotarlo como gasto</button></div>`);
 }
-function elegirEntrada() {
+export function hojaMeLlego() {
   const items = mesDe(estado).items.filter((i) => i.tipo === 'entra' && pendiente(i)).sort((a, b) => a.orden - b.orden);
   if (!items.length) { hojaRecibida({ paso: true }); return; }
   pasoHoja('¿Qué te llegó?', html`<div class="pila">
     ${opciones(items.map((i) => ({ icono: 'recibir', color: 'libre', titulo: i.nombre, valor: plata(porRecibirDe(i)), al: () => hojaRecibir(i.id, { paso: true }) })))}
     <button type="button" class="link" onclick=${() => hojaRecibida({ paso: true })}>${icono('sumar')}Otra plata que no estaba esperando</button></div>`);
 }
-function elegirBolsillo() {
+export function hojaMoviBolsillo() {
   const bs = bolsillosDe(mesDe(estado));
   const conPlata = bs.some((b) => b.total > 0);
   pasoHoja('¿Qué hiciste con el bolsillo?', opciones([
