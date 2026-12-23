@@ -438,6 +438,9 @@ details.card > .lista > :last-child { border-bottom: 0; }
 .caso[open] > summary .ico { transform: rotate(-90deg); }
 .caso > .pasos { padding-bottom: 18px; }
 
+/* Instalar */
+.icono-app { border-radius: 22px; margin-bottom: 8px; }
+
 /* Menú de Más */
 .menu { gap: 0; }
 section.pila:has(> .menu) { gap: 4px; }

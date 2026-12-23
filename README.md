@@ -64,6 +64,8 @@ npm test
 
 Sube el número de `VERSION` en `sw.js` y en `js/app.js` (tienen que ser iguales; `npm test` lo revisa). Quien ya tenga la app instalada la recibe sola la próxima vez que la abra.
 
+Si cambias el ícono, ponle otro nombre al archivo: Chrome solo nota que cambió si la dirección es distinta.
+
 ## Activar la nube
 
 1. Crea un proyecto en la [consola de Firebase](https://console.firebase.google.com) y registra una app web.

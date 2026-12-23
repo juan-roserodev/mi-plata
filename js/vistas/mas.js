@@ -113,6 +113,7 @@ export function vistaInstalar() {
   return [
     volverA('Instalar la app'),
     html`<section class="card">
+      <img class="icono-app" src="icons/billetera-192.png" width="96" height="96" alt="El ícono de Mi plata: una billetera con billetes">
       ${instalada() ? html`<p class="linea-ok">${icono('listo')}Ya la tienes instalada en este dispositivo</p>` : ''}
       ${instalable() ? html`<button type="button" class="btn" onclick=${instalar}>Instalar Mi plata</button>` : ''}
       ${instalada() ? '' : html`<div class="pila"><h3>En el celular (Android, Chrome)</h3><ol class="pasos"><li>Toca <b>⋮</b>, arriba a la derecha.</li><li>Toca <b>Agregar a la pantalla principal</b> y luego <b>Instalar</b>.</li></ol>

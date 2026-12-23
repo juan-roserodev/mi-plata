@@ -201,7 +201,7 @@ document.addEventListener('nube', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoyISO() && !hojaAbierta()) pintarTodo(false); });
 
 /* ---------- Versiones nuevas ---------- */
-const VERSION = 'mi-plata-v14'; // la misma de sw.js
+const VERSION = 'mi-plata-v15'; // la misma de sw.js
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
   const primeraVez = !navigator.serviceWorker.controller;
