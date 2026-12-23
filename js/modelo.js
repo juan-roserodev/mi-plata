@@ -254,10 +254,12 @@ export function totales(mes, hoy = hoyISO()) {
   t.libre = t.libreMes - t.gastado;
   const desde = hoy > mes.inicio ? hoy : mes.inicio;
   t.dias = Math.max(0, diasEntre(desde, mes.fin) + 1);
-  t.porDia = t.libre > 0 ? Math.floor(t.libre / Math.max(1, t.dias)) : 0;
-  // Hoy: tu parte del día, menos lo que ya gastaste hoy. Lo de mañana en adelante no cambia por eso.
+  // Al día: tu libre repartido en los días que faltan, contando hoy. Lo que gastas hoy no lo mueve mientras
+  // quepa en la parte de hoy; si te pasas, lo que queda se reparte desde mañana.
   t.gastadoHoy = suma(mes.gastos.filter((g) => g.fecha === hoy), (g) => g.valor);
-  t.hoy = Math.min(t.libre, Math.floor((t.libre + t.gastadoHoy) / Math.max(1, t.dias)) - t.gastadoHoy);
+  const parte = Math.floor((t.libre + t.gastadoHoy) / Math.max(1, t.dias));
+  t.desdeManana = t.dias > 1 && t.gastadoHoy > parte;
+  t.alDia = Math.max(0, t.desdeManana ? Math.floor(t.libre / (t.dias - 1)) : t.dias > 1 ? parte : t.libre);
   return t;
 }
 

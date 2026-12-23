@@ -116,18 +116,22 @@ b { font-weight: 700; }
 .semaforo.rojo i:nth-child(1), .foco.rojo { background: #ff5247; box-shadow: 0 0 calc(var(--luz) * .55) rgba(255, 82, 71, .75); }
 .semaforo.amarillo i:nth-child(2), .foco.amarillo { background: #ffc426; box-shadow: 0 0 calc(var(--luz) * .55) rgba(255, 196, 38, .7); }
 .semaforo.verde i:nth-child(3), .foco.verde { background: #30d878; box-shadow: 0 0 calc(var(--luz) * .55) rgba(48, 216, 120, .65); }
-.luz { flex: none; padding: 0; border: 0; background: none; border-radius: 13px; line-height: 0; }
+.luz { display: inline-flex; align-items: center; flex: none; gap: 10px; }
+.luz b { max-width: 4.2rem; font-size: .95rem; line-height: 1.15; text-align: right; }
 .foco { --luz: 0px; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid #1a2233; outline: 1px solid rgba(255, 255, 255, .16); }
 .con-tope { display: flex; align-items: center; gap: 12px; font-size: .95rem; font-weight: 600; }
 .leyenda-semaforo { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .leyenda-semaforo li { display: flex; align-items: center; gap: 13px; }
 .leyenda-semaforo li > span:last-child { display: flex; flex-direction: column; font-size: .92rem; line-height: 1.3; color: var(--tinta-2); }
 .leyenda-semaforo b { color: var(--tinta); font-size: 1rem; }
-/* Cuánto del tope llevas, con la marca de hoy */
-.pista { position: relative; height: 12px; margin: 22px 0 8px; border-radius: 3px; background: var(--raya); }
-.pista span { display: block; width: var(--va); height: 100%; border-radius: 3px; background: var(--tinta); }
-.pista i { position: absolute; left: var(--hoy); top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--tinta); box-shadow: 0 0 0 2px var(--papel); }
-.pista i::after { content: "hoy"; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: .8rem; font-style: normal; font-weight: 700; line-height: 1.3; }
+.leyenda-semaforo:has(.aqui) { gap: 2px; }
+.leyenda-semaforo:has(.aqui) li { padding: 8px 14px; border-radius: 12px; }
+.leyenda-semaforo .aqui { background: var(--suave); }
+/* Lo que ha pasado del mes contra lo que has gastado */
+.comparacion { display: flex; flex-direction: column; gap: 12px; }
+.compara { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; }
+.compara i { grid-column: 1 / 3; height: 12px; border-radius: 3px; background: linear-gradient(var(--tinta), var(--tinta)) 0 0 / var(--va) 100% no-repeat color-mix(in srgb, var(--tinta) 20%, transparent); }
+.compara.mes i { background-image: linear-gradient(var(--raya-2), var(--raya-2)); }
 
 /* ---------- La billetera ---------- */
 .cabecera-in { max-width: 600px; margin: 0 auto; }
@@ -288,10 +292,14 @@ body[data-vista="inicio"] .vistas { padding-bottom: calc(var(--pie) + 16px + env
 
 /* Un dato con su semáforo a la derecha */
 .con-luz { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-/* Hoy y los cuatro botones */
-.hoy p { color: var(--tinta-2); font-size: .95rem; }
-.hoy .hoy-val { color: var(--tinta); font-size: 1.9rem; line-height: 1.12; }
-.hoy .hoy-nota { font-size: .9rem; margin-top: 2px; }
+.sin-borde { padding: 0; border: 0; background: none; text-align: left; }
+/* Para cuánto te alcanza y los cuatro botones */
+.hoy { display: flex; flex-direction: column; min-width: 0; color: var(--tinta-2); font-size: .95rem; }
+.hoy-lab { display: flex; align-items: center; gap: 5px; }
+.hoy-lab .ico { width: 16px; height: 16px; }
+.hoy-val { color: var(--tinta); font-size: 1.9rem; line-height: 1.14; }
+.hoy-val small, .medio small { font-size: 1rem; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--tinta-2); }
+.hoy-nota { font-size: .92rem; color: var(--tinta-2); }
 .acciones { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 8px; margin: 0 -6px; }
 .acciones .btn { min-height: 58px; padding: 0; font-size: .92rem; }
 .acciones .btn:first-child { font-size: 1.08rem; }
@@ -659,7 +667,7 @@ body.sin-datos .aviso { bottom: calc(20px + env(safe-area-inset-bottom)); }
   body[data-vista="inicio"] .ranuras { margin-top: 8px; padding-top: 9px; }
   .ranuras .kpi-delta { padding: 2px 6px; font-size: .74rem; }
   .pila-billetes .billete { height: 170px; }
-  .hoy .hoy-val { font-size: 1.7rem; }
+  .hoy-val { font-size: 1.7rem; }
   .semaforo.grande { --luz: 15.5px; }
   .acciones .btn { min-height: 48px; }
   .casilla { padding-block: 6px 7px; }

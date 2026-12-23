@@ -1,17 +1,17 @@
-/* Mi plata — Inicio: un resumen que cabe en la pantalla. Debajo de la billetera, qué puedes gastar hoy,
-   lo que necesita tu atención y el mes en cuatro números. El detalle está en cada pantalla. */
+/* Mi plata — Inicio: un resumen que cabe en la pantalla. Debajo de la billetera, para cuánto te alcanza
+   al día, lo que necesita tu atención y el mes en cuatro números. El detalle está en cada pantalla. */
 import { agenda, armarPlan, cobrosPorConfirmar, infoDeuda, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
 import { html } from '../dom.js';
 import { estado, pref } from '../estado.js';
 import { icono } from '../iconos.js';
-import { diasEntre, fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, sumarDias } from '../util.js';
+import { diasEntre, fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, sinMonedas, sumarDias } from '../util.js';
 import { hojaGasto, hojaMeLlego, hojaMoviBolsillo, hojaPague } from '../hojas/anotar.js';
 import { hojaConfirmarCobro } from '../hojas/deudas.js';
-import { luzDelMes } from '../hojas/topes.js';
+import { hojaComoVas } from '../hojas/topes.js';
 import { instalable, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
 import { diasSinRespaldo } from '../respaldo.js';
-import { COMO_VAS, foco } from '../semaforos.js';
+import { foco, semaforoGrande } from '../semaforos.js';
 
 const ir = (vista) => () => document.dispatchEvent(new CustomEvent('ir', { detail: vista }));
 
@@ -22,23 +22,20 @@ export function vistaInicio() {
   return [tuDia(t, mes), botones(), avisos(s, mes), resumen(s, mes, t)];
 }
 
-/* ---------- Hoy ---------- */
+/* ---------- Para cuánto te alcanza ---------- */
+/** Todo el renglón se toca y explica de dónde sale. */
 function tuDia(t, mes) {
-  if (!t.entra && !t.sale && !t.gastado) return html`<section class="con-luz hoy"><p>Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p></section>`;
-  const { color, faltan } = semaforoDelMes(mes);
-  const cien = (v) => Math.floor(v / 100) * 100;
-  const hoy = cien(t.hoy);
-  const manana = cien(t.libre / Math.max(1, t.dias - 1));
-  if (t.libre <= 0 || (hoy <= 0 && manana <= 0)) {
-    const que = t.libre > 0 ? 'Casi no te queda libre: solo monedas.' : t.libreMes < 0 ? 'Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.'
-      : t.libre < 0 ? 'Te pasaste ' + plata(-t.libre) + ' de tu libre. Eso se descuenta de tu próximo mes.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.';
-    return html`<section class="con-luz hoy"><p>${que}</p>${luzDelMes(color)}</section>`;
-  }
-  const comoVas = COMO_VAS[color] + (color === 'verde' ? '' : ': ' + (faltan > 1 ? 'quedan ' + plural(faltan, 'día', 'días') : 'queda hoy'));
-  const [antes, valor, luego] = hoy > 0
-    ? ['Hoy puedes gastar', hoy, comoVas + (t.gastadoHoy ? '. Hoy ya llevas ' + plata(t.gastadoHoy) : t.dias > 1 && color === 'verde' ? ': te alcanza hasta el ' + fechaCorta(mes.fin) : '')]
-    : ['Desde mañana puedes gastar', manana, 'al día. Lo de hoy ya lo gastaste.'];
-  return html`<section class="con-luz hoy"><div><p>${antes}</p><p class="hoy-val num">${plata(valor)}</p><p class="hoy-nota">${luego}</p></div>${luzDelMes(color)}</section>`;
+  if (!t.entra && !t.sale && !t.gastado) return html`<p class="hoy-nota">Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p>`;
+  const { color } = semaforoDelMes(mes);
+  const valor = sinMonedas(t.alDia);
+  const con = (texto, dice) => html`<button type="button" class="con-luz sin-borde" onclick=${hojaComoVas}><span class="hoy">${texto}</span>${semaforoGrande(color, dice)}</button>`;
+  if (t.libreMes <= 0) return con('Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.', 'No alcanza');
+  if (t.libre < 0) return con('Gastaste ' + plata(-t.libre) + ' más de lo que tenías libre. Eso se descuenta de tu próximo mes.');
+  if (!valor) return con(t.libre > 0 ? 'Casi no te queda libre: solo monedas.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.', 'Se acabó');
+  const hoy = plata(t.gastadoHoy);
+  const nota = t.desdeManana ? 'Hoy ya gastaste ' + hoy : t.gastadoHoy ? 'Hoy llevas ' + hoy : t.dias > 1 ? 'hasta el ' + fechaCorta(mes.fin) : 'y mañana empieza otro mes';
+  return con([html`<span class="hoy-lab">${t.desdeManana ? 'Desde mañana tienes' : 'Te alcanza para'}${icono('info')}</span>`,
+    html`<span class="hoy-val num">${plata(valor)} <small>${t.dias > 1 ? 'al día' : 'hoy'}</small></span>`, html`<span class="hoy-nota">${nota}</span>`]);
 }
 
 const botones = () => html`<nav class="acciones" aria-label="Anotar">

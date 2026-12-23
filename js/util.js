@@ -27,6 +27,8 @@ export const aDecimal = (s) => {
   return Number.isFinite(n) ? n : 0;
 };
 export const entero = (v) => Math.round(Number(v) || 0);
+/** Hacia abajo, a la centena: 21.108 → 21.100. */
+export const sinMonedas = (v) => Math.floor(v / 100) * 100;
 export const suma = (xs, f = (x) => x) => xs.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 export const entre = (v, min, max) => Math.max(min, Math.min(max, v));
 

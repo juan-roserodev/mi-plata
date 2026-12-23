@@ -5,10 +5,10 @@ import { billeteGasto, filaDeBilletes } from '../billetes.js';
 import { comoSeUsa, html, paso, titulo, vacio } from '../dom.js';
 import { estado } from '../estado.js';
 import { gastosDe, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
-import { COMO_VAS, fraseTope, leyenda, pista, semaforito } from '../semaforos.js';
+import { comparacion, fraseTope, leyenda, semaforito, semaforoGrande } from '../semaforos.js';
 import { fechaHablada, hoyISO, mayuscula, plata, suma } from '../util.js';
 import { hojaEditarGasto } from '../hojas/anotar.js';
-import { hojaElegirTope, hojaTope, luzDelMes } from '../hojas/topes.js';
+import { hojaComoVas, hojaElegirTope, hojaTope } from '../hojas/topes.js';
 
 let origen = 'todos';
 const ORIGENES = [['todos', 'Todos'], ['libre', 'Disponible'], ['tarjeta', 'Tarjeta'], ['bolsillo', 'Bolsillos']];
@@ -16,7 +16,6 @@ const ORIGENES = [['todos', 'Todos'], ['libre', 'Disponible'], ['tarjeta', 'Tarj
 export function vistaGastos() {
   const mes = mesDe(estado);
   const t = totales(mes);
-  const { color } = semaforoDelMes(mes);
   const luces = semaforosDe(estado);
   const todos = gastosDe(estado, mes);
   const hay = (o) => todos.some((g) => g.clase === o);
@@ -26,8 +25,8 @@ export function vistaGastos() {
   const escoger = (o) => { origen = o; document.dispatchEvent(new CustomEvent('pintar')); };
   return [
     html`<section class="con-luz"><div><p class="ceja">Has gastado</p><p class="grande num">${plata(t.gastado)}</p>
-      <p class="ceja">${t.libreMes > 0 ? [html`<b>${COMO_VAS[color]}.</b>`, ' Tenías ' + plata(t.libreMes) + ' libres.'] : 'de tu disponible este mes'}</p></div>
-      ${t.entra || t.gastado ? luzDelMes(color) : ''}</section>`,
+      <p class="ceja">${t.libreMes > 0 ? 'de ' + plata(t.libreMes) + ' libres' : 'de tu disponible este mes'}</p></div>
+      ${t.libreMes > 0 ? html`<button type="button" class="sin-borde" onclick=${hojaComoVas}>${semaforoGrande(semaforoDelMes(mes).color)}</button>` : ''}</section>`,
     luces.length ? '' : html`<section class="card nota">${titulo('Ponle un tope a lo que más gastas')}${leyenda()}<button type="button" class="btn sm" onclick=${hojaElegirTope}>Poner un tope</button></section>`,
     todos.length || luces.length ? html`<section class="card">${titulo('En qué se fue', luces.length ? html`<button type="button" class="link" onclick=${hojaElegirTope}>Poner otro tope</button>` : '')}
       ${filasPorCategoria(todos, luces, hojaCategoria)}
@@ -74,8 +73,8 @@ function hojaCategoria(c) {
   const x = semaforosDe(estado, mes).find((y) => y.categoria === c);
   const total = suma(gastos, (g) => g.valor);
   pasoHoja(c, html`<div class="pila">
-    <div class="con-luz"><div><p class="ceja">Has gastado</p><p class="medio num">${plata(total)}</p><p class="ceja">${x ? 'de un tope de ' + plata(x.tope) : 'No tiene tope'}</p></div>${semaforito(x ? x.color : 'apagado', 'grande')}</div>
-    ${x ? pista(x, 'del tope') : ''}
+    <div class="con-luz"><div><p class="ceja">Has gastado</p><p class="medio num">${plata(total)}</p><p class="ceja">${x ? 'de un tope de ' + plata(x.tope) : 'este mes'}</p></div>${semaforoGrande(x ? x.color : 'apagado')}</div>
+    ${x ? html`<div class="bloque"><b>${fraseTope(x)}</b>${comparacion(x, 'del tope')}</div>` : ''}
     <button type="button" class=${'btn' + (x ? ' sec' : '')} onclick=${() => hojaTope(c)}>${x ? 'Cambiar el tope' : 'Ponerle un tope'}</button>
     ${gastos.length ? html`<div class="lista">${gastos.map((g) => filaGasto(g, { conDia: true }))}</div>` : vacio('Este mes no has gastado en esto.')}</div>`);
 }

@@ -54,13 +54,25 @@ describe('billetes', () => {
   })));
 });
 
-describe('lo que puedes gastar hoy', () => {
+describe('para cuánto te alcanza al día', () => {
   // Libre: 1.000.000 y quedan 10 días contando hoy.
-  test('es tu parte del día', () => assert.equal(tot(s).hoy, 100000));
-  test('baja con lo que gastas hoy', () => { V.gastar(s, { valor: 30000, categoria: 'Comida', fecha: '2026-12-20', con: 'libre' }); assert.equal(tot(s).hoy, 70000); assert.equal(tot(s).gastadoHoy, 30000); });
-  test('lo que gastaste ayer se reparte entre los días que faltan', () => { V.gastar(s, { valor: 30000, categoria: 'Comida', fecha: '2026-12-19', con: 'libre' }); assert.equal(tot(s).hoy, 97000); });
-  test('si te pasas hoy, queda en negativo y no en lo de mañana', () => { V.gastar(s, { valor: 150000, categoria: 'Ropa', fecha: '2026-12-20', con: 'libre' }); assert.equal(tot(s).hoy, -50000); });
-  test('nunca es más que tu libre', () => { fijarHoy('2026-12-29'); assert.equal(tot(s).hoy, tot(s).libre); });
+  const gasto = (valor, fecha = '2026-12-20') => V.gastar(s, { valor, categoria: 'Comida', fecha });
+  const dia = () => { const t = tot(s); return [t.alDia, t.desdeManana]; };
+  test('es tu libre repartido en los días que faltan', () => assert.deepEqual(dia(), [100000, false]));
+  test('lo que gastas hoy no lo mueve mientras quepa en lo de hoy', () => {
+    gasto(30000);
+    assert.deepEqual([...dia(), tot(s).gastadoHoy], [100000, false, 30000]);
+    gasto(70000);
+    assert.deepEqual(dia(), [100000, false]);
+  });
+  test('si te pasas, lo que queda se reparte desde mañana', () => { gasto(190000); assert.deepEqual(dia(), [90000, true]); });
+  test('lo que gastaste ayer se reparte entre los días que faltan', () => { gasto(30000, '2026-12-19'); assert.deepEqual(dia(), [97000, false]); });
+  test('el último día es todo lo que queda, y sin libre es cero', () => {
+    fijarHoy('2026-12-29');
+    assert.deepEqual(dia(), [tot(s).libre, false]);
+    gasto(1200000, '2026-12-29');
+    assert.deepEqual(dia(), [0, false]);
+  });
 });
 
 describe('semáforos', () => {

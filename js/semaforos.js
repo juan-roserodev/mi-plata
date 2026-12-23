@@ -5,10 +5,12 @@ import { html } from './dom.js';
 import { minuscula, plata, plural } from './util.js';
 
 const NOMBRES = { verde: 'En verde', amarillo: 'En amarillo', rojo: 'En rojo', apagado: 'Sin tope' };
-export const COMO_VAS = { verde: 'Vas bien', amarillo: 'Vas rápido', rojo: 'Te pasaste' };
+const COMO_VAS = { verde: 'Vas bien', amarillo: 'Vas rápido', rojo: 'Te pasaste', apagado: 'Sin tope' };
 
 /** El semáforo dibujado, con una luz prendida. «apagado» es una categoría sin tope. */
 export const semaforito = (color, clase = '') => html`<span class=${'semaforo ' + color + ' ' + clase} role="img" aria-label=${NOMBRES[color]}><i></i><i></i><i></i></span>`;
+/** El grande, con lo que dice al lado. */
+export const semaforoGrande = (color, dice = COMO_VAS[color]) => html`<span class="luz"><b>${dice}</b>${semaforito(color, 'grande')}</span>`;
 /** Una sola luz, para una línea de texto. */
 export const foco = (color) => html`<i class=${'foco ' + color} aria-hidden="true"></i>`;
 
@@ -23,19 +25,15 @@ export function fraseTope(x) {
 /** «En Comida te quedan $45.000.» */
 export const fraseTopeEn = (x) => 'En ' + x.categoria + ' ' + minuscula(fraseTope(x)) + '.';
 
-/** Cuánto llevas, con una marca en el día de hoy: si la barra va más allá de la marca, vas rápido.
+/** Las dos cosas que compara el semáforo: cuánto ha pasado del mes y cuánto has gastado.
     de: «del tope» o «de tu libre». */
-export function pista(x, de) {
-  const va = Math.round(x.gastado / x.tope * 100);
-  const hoy = Math.min(100, Math.round((x.dias - x.faltan + 1) / x.dias * 100));
-  const nodo = html`<div><div class="pista" aria-hidden="true"><span></span><i></i></div><p class="ayuda-txt"><b>${fraseTope(x)}.</b> Llevas el ${va}\u00a0% ${de} y va el ${hoy}\u00a0% del mes.</p></div>`;
-  nodo.firstChild.style.setProperty('--va', Math.min(100, va) + '%');
-  nodo.firstChild.style.setProperty('--hoy', hoy + '%');
-  return nodo;
+export function comparacion(x, de) {
+  const fila = (nombre, parte, clase = '') => { const v = Math.round(parte * 100); return html`<p class=${'compara ' + clase}><span>${nombre}</span><b class="num">${v}\u00a0%</b><i style=${'--va:' + Math.min(100, v) + '%'}></i></p>`; };
+  return html`<div class="comparacion">${fila('Ha pasado del mes', (x.dias - x.faltan) / x.dias, 'mes')}${fila('Has gastado ' + de, x.gastado / x.tope)}</div>`;
 }
 
-/** Qué quiere decir cada color. */
-export const leyenda = () => html`<ul class="leyenda-semaforo">
-  <li>${semaforito('verde')}<span><b>${COMO_VAS.verde}</b>Te alcanza para todo el mes.</span></li>
-  <li>${semaforito('amarillo')}<span><b>${COMO_VAS.amarillo}</b>A este paso no te alcanza para todo el mes.</span></li>
-  <li>${semaforito('rojo')}<span><b>${COMO_VAS.rojo}</b>Ya gastaste más de lo que querías.</span></li></ul>`;
+/** Qué quiere decir cada color. Con «actual», marca en cuál estás. */
+export function leyenda(actual) {
+  const fila = (color, texto) => html`<li class=${color === actual ? 'aqui' : ''}>${semaforito(color)}<span><b>${COMO_VAS[color]}</b>${texto}</span></li>`;
+  return html`<ul class="leyenda-semaforo">${fila('verde', 'A este paso te alcanza para todo el mes.')}${fila('amarillo', 'A este paso se te acaba antes.')}${fila('rojo', 'Ya gastaste más de la cuenta.')}</ul>`;
+}
