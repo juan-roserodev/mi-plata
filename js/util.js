@@ -33,7 +33,6 @@ export const entre = (v, min, max) => Math.max(min, Math.min(max, v));
 /* ---------- Billetes ---------- */
 /** Los billetes de Colombia, en miles. Cada uno tiene su color en toda la app (css/estilos.css). */
 export const BILLETES = [100, 50, 20, 10, 5, 2];
-const COLORES = { 100: ['verde', 'verdes'], 50: ['morado', 'morados'], 20: ['naranja', 'naranjas'], 10: ['rojo', 'rojos'], 5: ['café', 'cafés'], 2: ['azul', 'azules'] };
 /** Con cuántos billetes de cada uno se arma ese valor: { grupos: [[100, 6], [50, 1]], monedas }. */
 export function enBilletes(v) {
   let resto = Math.max(0, entero(v));
@@ -42,12 +41,6 @@ export function enBilletes(v) {
 }
 /** El billete más grande que cabe en ese valor. Lo que no llega a 2.000 va con el de 2. */
 export const billeteDe = (v) => BILLETES.find((n) => v >= n * 1000) || 2;
-/** «6 verdes, 1 morado y monedas». */
-export function fraseBilletes(v) {
-  const { grupos, monedas } = enBilletes(v);
-  if (!grupos.length) return monedas ? 'Solo te quedan monedas' : '';
-  return listaNatural([...grupos.map(([n, c]) => miles(c) + ' ' + COLORES[n][c === 1 ? 0 : 1]), ...(monedas >= 500 ? ['monedas'] : [])]);
-}
 
 /* ---------- Fechas (siempre como texto 'AAAA-MM-DD', hora local) ---------- */
 let hoyFijo = null;
@@ -107,6 +100,7 @@ export const lista = (x) => (Array.isArray(x) ? x : []);
 export const texto = (x, max = 60) => String(x == null ? '' : x).trim().slice(0, max);
 export const listaNatural = (xs, y = ' y ') => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + y + xs[xs.length - 1]);
 export const mayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+export const minuscula = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 export const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 export const sinTildes = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const copiar = (x) => JSON.parse(JSON.stringify(x));

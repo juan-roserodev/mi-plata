@@ -275,6 +275,12 @@ function yaNoDeben(s, id) {
   else editarItem(s, abono, { valor: Math.max(sacadoDe(abono), abono.valor - it.valor) });
 }
 
+/** Lo máximo que quieres gastar en una categoría cada mes. Con cero, se quita. */
+export function ponerTope(s, categoria, valor) {
+  if (valor > 0) s.topes[categoria] = valor;
+  else delete s.topes[categoria];
+}
+
 /** El registro original de un gasto, esté donde esté. */
 const registroDe = (s, g) => (g.clase === 'libre' ? mesDe(s).gastos : g.clase === 'bolsillo' ? itemDe(s, g.itemId).salidas : deudaDe(s, g.deudaId).movs).find((y) => y.id === g.id);
 export function borrarGasto(s, g) {
@@ -403,7 +409,7 @@ export function empezarMes(s, { banco, recibidos = [], inicio, fin, nombre }) {
   viejo.cierre = {
     fecha: hoy, cuenta: t.cuenta, cuentaReal: saldo, recibido: t.recibido, pagado: t.pagado, gastado: t.gastado,
     entraTotal: t.entra, saleTotal: t.sale, libre: t.libreMes, porPagar: t.porPagar, porRecibir: t.porRecibir, bolsillos: t.bolsillos,
-    porCategoria: porCategoria(gastosDe(s, viejo)),
+    porCategoria: porCategoria(gastosDe(s, viejo)), topes: copiar(s.topes),
   };
   viejo.cerrado = true;
   if (inicio <= viejo.fin) viejo.fin = inicio > viejo.inicio ? sumarDias(inicio, -1) : viejo.inicio;

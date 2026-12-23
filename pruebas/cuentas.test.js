@@ -1,7 +1,7 @@
 /* Pruebas de las cuentas. Se corren con: npm test */
 import { beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fijarHoy, finDeCiclo, siguienteDia, anteriorDia, aNumero, billeteDe, enBilletes, fraseBilletes } from '../js/util.js';
+import { fijarHoy, finDeCiclo, siguienteDia, anteriorDia, aNumero, billeteDe, enBilletes, sumarDias } from '../js/util.js';
 import { apilar } from '../js/billetes.js';
 import * as M from '../js/modelo.js';
 import * as V from '../js/movimientos.js';
@@ -46,15 +46,9 @@ describe('billetes', () => {
   test('un gasto lleva el color del billete más grande que le cabe', () => {
     assert.deepEqual([500, 4999, 5000, 9999, 10000, 20000, 99999, 100000, 750000].map(billeteDe), [2, 2, 5, 5, 10, 20, 50, 100, 100]);
   });
-  test('se dicen por su color', () => {
-    assert.equal(fraseBilletes(694100), '6 verdes, 1 morado, 2 naranjas y 2 azules');
-    assert.equal(fraseBilletes(813130), '8 verdes, 1 rojo, 1 azul y monedas');
-    assert.equal(fraseBilletes(1400), 'Solo te quedan monedas');
-    assert.equal(fraseBilletes(0), '');
-  });
   test('la pila cabe en la billetera, con los grandes atrás', () => valores.forEach((v) => [100, 196].forEach((espacio) => {
     const { billetes, alto } = apilar(v, espacio);
-    assert.ok(alto <= Math.max(espacio, 6 * 24 + 10 * 2.5) + 0.01, v + ' mide ' + alto);
+    assert.ok(alto <= Math.max(espacio, 6 * 21 + 10 * 2.5) + 0.01, v + ' mide ' + alto);
     assert.equal(new Set(billetes.map((b) => b.clave)).size, billetes.length);
     billetes.slice(1).forEach((b, i) => assert.ok(b.n <= billetes[i].n && b.y < billetes[i].y));
   })));
@@ -67,6 +61,76 @@ describe('lo que puedes gastar hoy', () => {
   test('lo que gastaste ayer se reparte entre los días que faltan', () => { V.gastar(s, { valor: 30000, categoria: 'Comida', fecha: '2026-12-19', con: 'libre' }); assert.equal(tot(s).hoy, 97000); });
   test('si te pasas hoy, queda en negativo y no en lo de mañana', () => { V.gastar(s, { valor: 150000, categoria: 'Ropa', fecha: '2026-12-20', con: 'libre' }); assert.equal(tot(s).hoy, -50000); });
   test('nunca es más que tu libre', () => { fijarHoy('2026-12-29'); assert.equal(tot(s).hoy, tot(s).libre); });
+});
+
+describe('semáforos', () => {
+  // El mes va del 30 nov al 29 dic: 30 días. El 20 dic faltan 10, un tercio del mes.
+  const color = (gastado, hoy = '2026-12-20', tope = 100000) => M.semaforo(gastado, tope, M.mesDe(s), hoy).color;
+  test('verde si te queda lo que deberías tener a estas alturas', () => {
+    assert.deepEqual([0, 50000, 70000, 75000].map((v) => color(v)), ['verde', 'verde', 'verde', 'verde']);
+    assert.deepEqual(M.semaforo(70000, 100000, M.mesDe(s)), { color: 'verde', tope: 100000, gastado: 70000, queda: 30000, dias: 30, faltan: 10 });
+  });
+  test('amarillo si a este paso no te alcanza, y rojo si te pasaste', () => {
+    assert.deepEqual([76000, 99000, 100000, 100001].map((v) => color(v)), ['amarillo', 'amarillo', 'amarillo', 'rojo']);
+  });
+  test('siempre que sale amarillo, al mismo paso se acaba antes de fin de mes', () => {
+    for (let d = 0; d < 30; d++) {
+      const hoy = sumarDias('2026-11-30', d);
+      for (let v = 0; v <= 100000; v += 2500) if (color(v, hoy) === 'amarillo') assert.ok(v / d >= 100000 / 30 || d === 0, hoy + ' ' + v);
+    }
+  });
+  test('el primer día un gasto normal no lo prende, y al final alcanza con lo del día', () => {
+    assert.equal(color(20000, '2026-11-30'), 'verde');
+    assert.equal(color(40000, '2026-11-30'), 'amarillo');
+    assert.equal(color(97000, '2026-12-29'), 'verde');
+    assert.equal(color(99000, '2026-12-29'), 'amarillo');
+  });
+  test('cuando el mes ya terminó solo hay verde o rojo', () => {
+    assert.deepEqual([color(100000, '2027-01-05'), color(100001, '2027-01-05')], ['verde', 'rojo']);
+  });
+  test('sin nada libre está en rojo', () => assert.equal(color(0, '2026-12-20', 0), 'rojo'));
+  test('el del mes mira lo gastado de tu libre', () => {
+    V.gastar(s, { valor: 100000, categoria: 'Comida' });
+    const l = M.semaforoDelMes(M.mesDe(s));
+    assert.deepEqual([l.gastado, l.tope, l.queda], [100000, tot(s).libreMes, tot(s).libre]);
+  });
+  test('cuenta lo gastado con el disponible, con bolsillos y con la tarjeta', () => {
+    V.meter(s, it(s, 'mot'), 100000);
+    V.ponerTope(s, 'Moto', 150000);
+    V.gastar(s, { valor: 20000, categoria: 'Moto' });
+    V.gastar(s, { valor: 30000, categoria: 'Moto', con: 'b:Moto' });
+    V.gastar(s, { valor: 40000, categoria: 'Moto', con: 'd:tc' });
+    V.gastar(s, { valor: 99000, categoria: 'Comida' });
+    assert.deepEqual(M.semaforosDe(s).map((x) => [x.categoria, x.gastado, x.queda]), [['Moto', 90000, 60000]]);
+  });
+  test('primero salen los que necesitan atención', () => {
+    ['Comida', 'Ropa', 'Salidas', 'Casa'].forEach((c, i) => { V.ponerTope(s, c, 100000); V.gastar(s, { valor: [10000, 120000, 90000, 20000][i], categoria: c }); });
+    assert.deepEqual(M.semaforosDe(s).map((x) => x.categoria + ' ' + x.color), ['Ropa rojo', 'Salidas amarillo', 'Casa verde', 'Comida verde']);
+  });
+  test('el tope se cambia, se quita y sigue en el mes nuevo', () => {
+    V.ponerTope(s, 'Comida', 200000);
+    V.ponerTope(s, 'Ropa', 50000);
+    V.ponerTope(s, 'Comida', 180000);
+    V.ponerTope(s, 'Ropa', 0);
+    V.gastar(s, { valor: 60000, categoria: 'Comida' });
+    assert.equal(M.gastadoAntes(s, 'Comida'), null);
+    V.empezarMes(s, { banco: tot(s).cuenta, inicio: '2026-12-30', fin: '2027-01-29' });
+    assert.deepEqual(s.topes, { Comida: 180000 });
+    assert.equal(M.semaforosDe(s)[0].gastado, 0);
+    assert.deepEqual([M.gastadoAntes(s, 'Comida'), M.gastadoAntes(s, 'Ropa')], [60000, 0]);
+    // El mes cerrado se queda con los topes que tenía.
+    V.ponerTope(s, 'Comida', 10000);
+    const viejo = s.meses[0];
+    assert.deepEqual(M.semaforosDe(s, viejo, '2026-12-30', viejo.cierre.topes).map((x) => [x.tope, x.color]), [[180000, 'verde']]);
+  });
+  test('un respaldo sin topes, o con topes dañados, se abre bien', () => {
+    delete s.topes;
+    assert.deepEqual(M.normalizar(s).topes, {});
+    s.topes = { Comida: '150000', Ropa: -5, Casa: 'x', Moto: 0 };
+    assert.deepEqual(M.normalizar(s).topes, { Comida: 150000 });
+    s.topes = [1, 2];
+    assert.deepEqual(M.normalizar(s).topes, {});
+  });
 });
 
 describe('fechas', () => {

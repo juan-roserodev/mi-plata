@@ -7,6 +7,8 @@ App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gast
 ## Qué hace
 
 - **La plata se ve como plata.** Lo que queda libre es una billetera con billetes: gastas y salen, te llega plata y entran. Si falta para cubrir el mes, los billetes salen punteados.
+- **Un inicio que cabe en la pantalla:** cuánto queda libre, cuánto puedes gastar hoy, los botones para anotar y el mes en cuatro números. El detalle está en cada sección.
+- **Semáforos.** Uno para todo el mes y uno por cada categoría con tope: verde, vas bien; amarillo, a este paso no te alcanza para todo el mes; rojo, te pasaste. También avisa mientras anotas un gasto.
 - **Disponible y libre, siempre a la vista.** *Disponible* es lo que hay en la cuenta. *Libre* es lo que queda después de recibir lo que falta y pagar todo. Se tocan y muestran la cuenta línea por línea.
 - **Anotar en dos toques:** gasté, pagué, me llegó o moví un bolsillo. Todo se puede deshacer.
 - **Gastos** con categorías, motivos rápidos y con qué se pagó (disponible, un bolsillo o la tarjeta). Cada gasto es un billete: el color dice de qué tamaño fue. Si alguien va a devolver esa plata, queda anotada como entrada.
@@ -32,6 +34,7 @@ index.html             Encabezado, pestañas y contenedores
 css/estilos.css        Estilos: billetes, cuero, jean y los colores en variables CSS
 js/app.js              Arranque, navegación y la billetera
 js/billetes.js         La plata dibujada: la pila, los fajos y los bolsillos de jean
+js/semaforos.js        Los semáforos y lo que dice cada color
 js/modelo.js           Las cuentas: solo leen el estado
 js/movimientos.js      Los cambios: pagar, gastar, mover bolsillos, empezar mes…
 js/estado.js           Guardar, cargar y deshacer

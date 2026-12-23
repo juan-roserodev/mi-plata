@@ -1,6 +1,7 @@
 /* Mi plata — arranque: navegación, encabezado y lo que se repinta con cada cambio.
    Cómo está repartido el código:
      util.js, dom.js, iconos.js, categorias.js   ayudas
+     billetes.js, semaforos.js                   los dibujos
      modelo.js        las cuentas (solo leen)
      movimientos.js   los cambios a los datos
      estado.js        guardar, cargar y deshacer
@@ -13,11 +14,11 @@ import { alCambiar, cargar, estado, pref, reemplazar, sePuedeGuardar } from './e
 import { icono } from './iconos.js';
 import { prepararInstalacion } from './instalar.js';
 import { mesDe, totales } from './modelo.js';
-import { formaBilletera, pintarPila } from './billetes.js';
-import { fechaCorta, fraseBilletes, hoyISO, ocultarPlata, plata, plataConSigno, plataOculta } from './util.js';
+import { fajo, formaBilletera, pintarPila } from './billetes.js';
+import { fechaCorta, hoyISO, ocultarPlata, plata, plataConSigno, plataOculta } from './util.js';
 import * as nube from './nube.js';
 import { hojaAnotar, hojaGasto, hojaMeLlego } from './hojas/anotar.js';
-import { hojaNovedades } from './novedades.js';
+import { hojaNovedades, novedadesVistas } from './novedades.js';
 import { vistaInicio } from './vistas/inicio.js';
 import { vistaBolsillos, vistaPagos } from './vistas/pagos.js';
 import { vistaEntradas } from './vistas/entradas.js';
@@ -38,7 +39,8 @@ const VISTAS = {
 };
 const PRINCIPALES = ['inicio', 'pagos', 'entradas', 'gastos', 'mas'];
 const APODOS = { mesnuevo: 'proximo' }; // direcciones de versiones anteriores
-const CON_ANOTAR = [...PRINCIPALES, 'bolsillos'];
+// En Inicio no hace falta el botón de abajo: ahí están los cuatro.
+const CON_ANOTAR = ['pagos', 'bolsillos', 'entradas', 'gastos', 'mas'];
 const BOTONES = { gastos: ['Gasté', () => hojaGasto()], entradas: ['Me llegó', () => hojaMeLlego()] }; // en las demás, «Anotar»
 let vista = 'inicio';
 let diaPintado = '';
@@ -52,13 +54,7 @@ function ir(nombre, { guardar = true, arriba = true } = {}) {
   try { history[guardar && !PRINCIPALES.includes(vista) ? 'pushState' : 'replaceState'](null, '', '#' + vista); } catch (e) { /* algunos visores no dejan cambiar la dirección */ }
 }
 
-// En Inicio, el botón de abajo solo sale cuando los cuatro de la billetera ya quedaron arriba.
-const vigia = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => document.body.classList.toggle('sin-botones', !e.isIntersecting && e.boundingClientRect.top < 0)) : null;
-function vigilarBotones(botones) {
-  if (!vigia) return;
-  vigia.disconnect();
-  if (botones) vigia.observe(botones);
-}
+const salirDelEjemplo = (texto) => html`<button type="button" class="pill suave" onclick=${() => { reemplazar(null); ir('inicio'); }}>${texto}</button>`;
 
 /** Pinta la vista actual, dejando abiertos los plegables que la persona abrió. */
 function pintarVista() {
@@ -67,13 +63,13 @@ function pintarVista() {
   if (!estado) { poner(caja, vistaBienvenida()); return; }
   const clave = (d) => d.dataset.plegable || d.querySelector('summary').textContent.replace(/[\d$.()·]/g, '').trim();
   const abiertos = caja.dataset.vista === vista ? $$('details[open]', caja).map(clave) : [];
-  const conEjemplo = estado.ejemplo ? html`<div class="franja ejemplo"><span>Estás viendo datos de ejemplo.</span><button type="button" class="pill suave" onclick=${() => { reemplazar(null); ir('inicio'); }}>Salir</button></div>` : '';
+  // En Inicio, el aviso de que son datos de ejemplo va en el encabezado, para que el resumen quepa.
+  const conEjemplo = estado.ejemplo && vista !== 'inicio' ? html`<div class="franja ejemplo"><span>Estás viendo datos de ejemplo.</span>${salirDelEjemplo('Salir')}</div>` : '';
   poner(caja, conEjemplo, VISTAS[vista][0]());
   caja.dataset.vista = vista;
   document.body.dataset.vista = vista;
   document.body.dataset.anotar = CON_ANOTAR.includes(vista) ? 'si' : 'no';
   $('#anotar span').textContent = (BOTONES[vista] || ['Anotar'])[0];
-  vigilarBotones($('.acciones', caja));
   $$('details', caja).forEach((d) => { if (abiertos.includes(clave(d))) d.open = true; });
   $$('.tab').forEach((t) => { if (t.dataset.tab === VISTAS[vista][1]) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
 }
@@ -108,10 +104,10 @@ function pintarBilletes(t, animar) {
   const oculta = plataOculta();
   caja.classList.toggle('vacia', oculta || t.libre === 0);
   caja.classList.toggle('faltan', t.libre < 0);
-  // En un celular bajito los billetes se juntan, para que los botones no queden tapados.
-  const espacio = Math.min(196, Math.max(96, window.innerHeight - 530));
+  // En el celular los billetes se juntan lo que haga falta para que todo el Inicio quepa en la pantalla.
+  const espacio = window.innerWidth >= 960 ? 196 : Math.min(170, Math.max(80, window.innerHeight - 708));
   pintarPila($('#billetes'), oculta ? 0 : Math.abs(t.libre), { espacio, animar: animar && !document.hidden });
-  $('#kpi-libre .kpi-sub').textContent = oculta ? '' : t.libre < 0 ? 'Es lo que te falta para cubrir el mes' : t.libre === 0 ? 'Tu billetera está vacía' : fraseBilletes(t.libre);
+  $('#kpi-libre .kpi-sub').textContent = oculta ? '' : t.libre < 0 ? 'Es lo que te falta para cubrir el mes' : t.libre === 0 ? 'Tu billetera está vacía' : 'Lo que te queda después de pagar todo';
 }
 function medirCuero() {
   const s = $('#solapa');
@@ -128,7 +124,7 @@ function pintarEncabezado(animar) {
   if (!estado) { $('#periodo').textContent = ''; antes = null; return; }
   const mes = mesDe(estado);
   const t = totales(mes);
-  $('#periodo').textContent = fechaCorta(mes.inicio) + ' a ' + fechaCorta(mes.fin);
+  poner($('#periodo'), estado.ejemplo ? salirDelEjemplo('Salir del ejemplo') : fechaCorta(mes.inicio) + ' a ' + fechaCorta(mes.fin));
   pintarNumero($('#kpi-libre'), t.libre, antes && antes.libre, animar);
   pintarNumero($('#kpi-cuenta'), t.cuenta, antes && antes.cuenta, animar);
   pintarNumero($('#kpi-bolsillos'), t.bolsillos, antes && antes.bolsillos, animar);
@@ -162,7 +158,8 @@ function hojaCuentas() {
   abrirHoja('¿De dónde salen estos números?', html`<div class="pila">
     <div class="bloque"><div class="card-head"><b>Disponible</b><b class="num">${plata(t.cuenta)}</b></div><p class="ayuda-txt">Lo que tienes hoy en la cuenta, sin contar bolsillos. Debe ser igual a lo que dice tu banco.</p>
       <dl class="recibo">${linea('+', 'Te ha llegado', t.recibido)}${linea('−', 'Has pagado', t.pagado)}${linea('−', 'Guardaste en bolsillos', t.bolsillos)}${linea('−', 'Has gastado', t.gastado)}${linea('=', 'Disponible', t.cuenta, 'total')}</dl></div>
-    <div class="bloque"><div class="card-head"><b>Libre para gastar</b><b class="num">${plata(t.libre)}</b></div><p class="ayuda-txt">Lo que te queda cuando llegue todo lo que esperas y pagues todo lo que falta.</p>
+    <div class="bloque"><div class="card-head"><b>Libre para gastar</b><b class="num">${plata(t.libre)}</b></div><p class="ayuda-txt">Lo que te queda cuando llegue todo lo que esperas y pagues todo lo que falta.${t.libre > 0 && !plataOculta() ? ' Son los billetes que asoman en tu billetera:' : ''}</p>
+      ${t.libre > 0 ? html`<div class="fajo">${fajo(t.libre)}</div>` : ''}
       <dl class="recibo">${linea('', 'Disponible', t.cuenta)}${linea('+', 'Te va a llegar', t.porRecibir)}${linea('−', 'Te falta pagar', t.porPagar)}${linea('=', 'Libre', t.libre, 'total')}</dl></div>
     <button type="button" class="btn sec" onclick=${() => { cerrarHoja(); ir('cuadrar'); }}>${icono('cuadrar')}Cuadrar con el banco</button></div>`);
 }
@@ -201,7 +198,7 @@ document.addEventListener('nube', () => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && diaPintado !== hoyISO() && !hojaAbierta()) pintarTodo(false); });
 
 /* ---------- Versiones nuevas ---------- */
-const VERSION = 'mi-plata-v16'; // la misma de sw.js
+const VERSION = 'mi-plata-v17'; // la misma de sw.js
 const activada = (sw) => new Promise((listo) => { const ver = () => { if (sw.state === 'activated') listo(); }; sw.addEventListener('statechange', ver); ver(); });
 function prepararActualizaciones() {
   if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
@@ -237,5 +234,6 @@ pintarEncabezado(false);
 ir(pedida === 'gasto' ? 'gastos' : pedida || 'inicio', { guardar: false });
 if (estado && pedida === 'gasto') hojaGasto();
 else if (estado) hojaNovedades();
+else novedadesVistas(); // quien empieza hoy no necesita saber qué cambió
 nube.arrancar();
 prepararActualizaciones();

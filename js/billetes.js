@@ -13,7 +13,7 @@ const MAX_CANTOS = 8;
 
 /** Cómo se apilan los billetes de un valor, de atrás (los grandes) hacia adelante.
     y: cuánto asoma cada uno. Del mismo valor se ve completo el de adelante; de los demás, el canto.
-    Si no caben en `espacio`, se juntan. */
+    Si no caben en `espacio`, se juntan, hasta donde todavía se lee el número. */
 export function apilar(v, espacio = 190) {
   const { grupos } = enBilletes(v);
   const cantos = suma(grupos, ([, c]) => Math.min(c - 1, MAX_CANTOS));
@@ -21,7 +21,7 @@ export function apilar(v, espacio = 190) {
   let canto = 8;
   const cabe = () => grupos.length * frente + cantos * canto <= espacio;
   if (!cabe() && cantos) canto = Math.max(2.5, (espacio - grupos.length * frente) / cantos);
-  if (!cabe()) frente = Math.max(24, (espacio - cantos * canto) / grupos.length);
+  if (!cabe()) frente = Math.max(21, (espacio - cantos * canto) / grupos.length);
   const billetes = [];
   let y = 0;
   [...grupos].reverse().forEach(([n, c]) => {
@@ -30,16 +30,17 @@ export function apilar(v, espacio = 190) {
       billetes.push({ clave: n + '-' + k, n, cuantos: k ? 0 : c, y, i: (BILLETES.indexOf(n) * 4 + k) % GIROS.length });
     }
   });
-  return { billetes: billetes.reverse(), alto: y };
+  return { billetes: billetes.reverse(), alto: y, frente };
 }
 
 /** Pinta la pila en una caja que se queda en la pantalla. Con animar, los billetes nuevos entran y los
     gastados salen; los que siguen se acomodan. */
 export function pintarPila(caja, v, { espacio, animar = false } = {}) {
-  const { billetes, alto } = apilar(v, espacio);
+  const { billetes, alto, frente } = apilar(v, espacio);
   const habia = new Map([...caja.children].filter((e) => !e.classList.contains('sale')).map((e) => [e.dataset.clave, e]));
   const siguen = billetes.map((b) => habia.get(b.clave));
   caja.style.height = alto + 'px';
+  caja.style.setProperty('--renglon', Math.min(31, frente + 5).toFixed(1) + 'px'); // el número queda centrado en lo que asoma
   billetes.forEach((b, i) => {
     let el = siguen[i];
     if (!el) {
@@ -61,21 +62,6 @@ export function pintarPila(caja, v, { espacio, animar = false } = {}) {
 export const billetico = (n, dentro = n, clase = '') => html`<span class=${'billetico ' + clase} data-n=${n} aria-hidden="true">${dentro}</span>`;
 /** El de un gasto: el color dice de qué tamaño fue y el dibujo, en qué. */
 export const billeteGasto = (g) => html`<span class="linea-billete">${billetico(billeteDe(plataOculta() ? 0 : g.valor), icono(iconoCategoria(g.categoria)))}</span>`;
-
-/** Los billetes de un valor pequeño, en abanico. */
-export function abanico(v) {
-  if (plataOculta()) return '';
-  const ns = enBilletes(v).grupos.flatMap(([n, c]) => Array(Math.min(c, 5)).fill(n)).slice(0, v < 1e6 ? 5 : 3);
-  const medio = (ns.length - 1) / 2;
-  const nodo = html`<div class="abanico" aria-hidden="true">${ns.map((n, i) => {
-    const b = billetico(n);
-    b.style.setProperty('--i', i - medio);
-    b.style.setProperty('--baja', ((i - medio) ** 2 * 2.2).toFixed(1) + 'px');
-    return b;
-  })}</div>`;
-  nodo.style.width = 58 + (ns.length - 1) * 28 + 'px';
-  return nodo;
-}
 
 /** Los billetes que arman un valor, uno de cada uno y cuántos van. Sirve para notar si sobra o falta un cero. */
 export function fajo(v) {
@@ -112,15 +98,15 @@ export function formaBilletera(w, h) {
 
 /* ---------- Bolsillos de jean ---------- */
 /** Un bolsillo con su plata asomada (los tres billetes más grandes). Vacío se ve desteñido. */
-export function bolsilloJean(b, { chico = false, atributos = {} } = {}) {
+export function bolsilloJean(b, alTocar) {
   const billetes = plataOculta() ? [] : enBilletes(b.total).grupos.flatMap(([n, c]) => Array(Math.min(c, 3)).fill(n)).slice(0, 3);
   const nota = b.falta > 0 ? 'Le faltan ' + plata(b.falta) : 'Completo';
-  const nodo = html`<button type="button" class=${'jean' + (chico ? ' chico' : '') + (b.total > 0 ? '' : ' vacio')} data-bolsillo=${b.nombre}>
+  const nodo = html`<button type="button" class=${'jean' + (b.total > 0 ? '' : ' vacio')} data-bolsillo=${b.nombre}>
     <span class="jean-billetes" aria-hidden="true">${billetes.map((n, i) => { const x = html`<span class="billete" data-n=${n}><span>${n} mil</span></span>`; x.style.setProperty('--k', billetes.length - i); x.style.setProperty('--giro', [-1.6, 1.2, -.8][i] + 'deg'); return x; })}</span>
     <svg class="tela" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="pano" d="M0 2C0 .8 1 0 2.5 0H97.5C99 0 100 .8 100 2V75L50 100L0 75Z"/><path class="hebra" d="M5 3V72.5L50 95L95 72.5V3M5 10H95M5 13.5H95"/></svg>
     <span class="jean-txt"><b>${b.nombre}</b><span class="jean-val num">${plata(b.total)}</span><small>${nota}</small></span></button>`;
   nodo.style.setProperty('--letras', plata(b.total).length);
-  Object.entries(atributos).forEach(([k, v]) => (typeof v === 'function' ? nodo.addEventListener(k, v) : nodo.setAttribute(k, v)));
+  nodo.addEventListener('click', alTocar);
   return nodo;
 }
 

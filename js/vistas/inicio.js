@@ -1,39 +1,44 @@
-/* Mi plata — Inicio: debajo de la billetera, qué puedes gastar hoy, qué hiciste y qué viene. */
-import { cobrosPorConfirmar, agenda, armarPlan, bolsillosDe, gastosDe, infoDeuda, infoMeta, mesDe, totales } from '../modelo.js';
-import { abanico, barraBilletes, bolsilloJean } from '../billetes.js';
-import { html, titulo } from '../dom.js';
+/* Mi plata — Inicio: un resumen que cabe en la pantalla. Debajo de la billetera, qué puedes gastar hoy,
+   lo que necesita tu atención y el mes en cuatro números. El detalle está en cada pantalla. */
+import { agenda, armarPlan, cobrosPorConfirmar, infoDeuda, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
+import { html } from '../dom.js';
 import { estado, pref } from '../estado.js';
 import { icono } from '../iconos.js';
-import { diasEntre, fechaCorta, fechaHablada, hoyISO, plata, plural, suma } from '../util.js';
+import { diasEntre, fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, sumarDias } from '../util.js';
 import { hojaGasto, hojaMeLlego, hojaMoviBolsillo, hojaPague } from '../hojas/anotar.js';
 import { hojaConfirmarCobro } from '../hojas/deudas.js';
+import { luzDelMes } from '../hojas/topes.js';
 import { instalable, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
-import { botonesRespaldo, diasSinRespaldo } from '../respaldo.js';
-import { filaGasto } from './gastos.js';
+import { diasSinRespaldo } from '../respaldo.js';
+import { COMO_VAS, foco } from '../semaforos.js';
 
-const pintar = () => document.dispatchEvent(new CustomEvent('pintar'));
-const verTodo = (vista, texto = 'Ver todo') => html`<button type="button" class="link" data-go=${vista}>${texto}</button>`;
+const ir = (vista) => () => document.dispatchEvent(new CustomEvent('ir', { detail: vista }));
 
 export function vistaInicio() {
   const s = estado;
   const mes = mesDe(s);
   const t = totales(mes);
-  return [tuDia(t, mes), botones(), avisos(s, mes), ultimosGastos(s, mes), loQueViene(s), proximoMes(s), tusBolsillos(mes, t), tusDeudas(s), tusMetas(s), tuBanco()];
+  return [tuDia(t, mes), botones(), avisos(s, mes), resumen(s, mes, t)];
 }
 
 /* ---------- Hoy ---------- */
 function tuDia(t, mes) {
-  if (!t.entra && !t.sale && !t.gastado) return html`<section class="hoy"><p>Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p></section>`;
-  if (t.libre <= 0) return html`<section class="hoy"><p>${t.libre < 0 ? 'Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.'}</p></section>`;
+  if (!t.entra && !t.sale && !t.gastado) return html`<section class="con-luz hoy"><p>Toca «Me llegó» y anota lo que tienes: así se llena tu billetera.</p></section>`;
+  const { color, faltan } = semaforoDelMes(mes);
   const cien = (v) => Math.floor(v / 100) * 100;
   const hoy = cien(t.hoy);
   const manana = cien(t.libre / Math.max(1, t.dias - 1));
-  if (hoy <= 0 && manana <= 0) return html`<section class="hoy"><p>Casi no te queda libre: solo monedas.</p></section>`;
+  if (t.libre <= 0 || (hoy <= 0 && manana <= 0)) {
+    const que = t.libre > 0 ? 'Casi no te queda libre: solo monedas.' : t.libreMes < 0 ? 'Este mes sale más de lo que entra. Eso se descuenta de tu próximo mes.'
+      : t.libre < 0 ? 'Te pasaste ' + plata(-t.libre) + ' de tu libre. Eso se descuenta de tu próximo mes.' : 'Ya usaste todo tu libre. Lo que gastes ahora se descuenta de tu próximo mes.';
+    return html`<section class="con-luz hoy"><p>${que}</p>${luzDelMes(color)}</section>`;
+  }
+  const comoVas = COMO_VAS[color] + (color === 'verde' ? '' : ': ' + (faltan > 1 ? 'quedan ' + plural(faltan, 'día', 'días') : 'queda hoy'));
   const [antes, valor, luego] = hoy > 0
-    ? ['Hoy puedes gastar', hoy, t.gastadoHoy ? 'Ya llevas ' + plata(t.gastadoHoy) : t.dias > 1 ? 'cada día hasta el ' + fechaCorta(mes.fin) : '']
+    ? ['Hoy puedes gastar', hoy, comoVas + (t.gastadoHoy ? '. Hoy ya llevas ' + plata(t.gastadoHoy) : t.dias > 1 && color === 'verde' ? ': te alcanza hasta el ' + fechaCorta(mes.fin) : '')]
     : ['Desde mañana puedes gastar', manana, 'al día. Lo de hoy ya lo gastaste.'];
-  return html`<section class="hoy"><div><p>${antes}</p><p class="hoy-val num">${plata(valor)}</p>${luego ? html`<p class="hoy-nota">${luego}</p>` : ''}</div>${abanico(valor)}</section>`;
+  return html`<section class="con-luz hoy"><div><p>${antes}</p><p class="hoy-val num">${plata(valor)}</p><p class="hoy-nota">${luego}</p></div>${luzDelMes(color)}</section>`;
 }
 
 const botones = () => html`<nav class="acciones" aria-label="Anotar">
@@ -42,79 +47,51 @@ const botones = () => html`<nav class="acciones" aria-label="Anotar">
   <button type="button" class="btn sec" onclick=${() => hojaMeLlego()}>Me llegó</button>
   <button type="button" class="btn sec" onclick=${() => hojaMoviBolsillo()}>Bolsillo</button></nav>`;
 
-/* ---------- Lo que necesita atención ---------- */
+/* ---------- Lo que necesita tu atención ---------- */
+/** Una línea por cada cosa, primero lo de tu plata. */
 function avisos(s, mes) {
   const hoy = hoyISO();
   const lista = [];
-  if (hoy > mes.fin) lista.push(html`<section class="card nota ojo">${titulo('Tu mes ya terminó')}<p class="ayuda-txt">«${mes.nombre}» iba hasta el ${fechaCorta(mes.fin)}. Cuando te llegue el pago, empieza el siguiente: ya lo tengo armado.</p><button type="button" class="btn" data-go="proximo">Ver el mes nuevo</button></section>`);
-  cobrosPorConfirmar(s).forEach((c) => lista.push(html`<section class="card nota deuda">${titulo('¿Ya te cobraron ' + c.c.nombre + '?')}<p class="ayuda-txt">${c.fecha < hoy ? 'Tocaba' : 'Toca'} el ${fechaCorta(c.fecha)} en ${c.d.nombre}, más o menos ${plata(c.c.valor)}.</p><button type="button" class="btn sm" onclick=${() => hojaConfirmarCobro(c)}>Responder</button></section>`));
+  const agregar = (ico, que, detalle, al, { valor = '', ojo = false, quitar } = {}) => lista.push(html`<div class=${'pendiente' + (ojo ? ' ojo' : '')}>
+    <button type="button" class="pendiente-que" onclick=${al}>${icono(ico)}<b>${que}</b><span>${detalle}</span><b class="num">${valor}</b></button>
+    ${quitar ? html`<button type="button" class="x" aria-label=${'Quitar: ' + que} onclick=${() => { pref.poner(quitar, '1'); document.dispatchEvent(new CustomEvent('pintar')); }}>${icono('cerrar')}</button>` : ''}</div>`);
+
+  if (hoy > mes.fin) agregar('proximo', 'Tu mes terminó el ' + fechaCorta(mes.fin), 'Cuando te paguen, empieza el siguiente: ya está armado', ir('proximo'));
   s.deudas.forEach((d) => {
     const e = infoDeuda(s, d).extracto;
     if (!e || !(e.porPagar > 0)) return;
     const faltan = diasEntre(hoy, e.fechaPago);
-    if (e.vencido) lista.push(html`<section class="card nota ojo">${titulo('Se venció el extracto de ' + d.nombre)}<p class="ayuda-txt">Era hasta el ${fechaCorta(e.fechaPago)} y faltan <b>${plata(e.porPagar)}</b>. Si ya lo pagaste, márcalo en Pagos.</p><button type="button" class="btn sm" data-go="deudas">Ver la tarjeta</button></section>`);
-    else if (faltan <= 5) lista.push(html`<section class="card nota deuda">${titulo('Paga ' + d.nombre + (faltan === 0 ? ' hoy' : ' en ' + plural(faltan, 'día', 'días')))}<p class="ayuda-txt">Son <b>${plata(e.porPagar)}</b> antes del ${fechaCorta(e.fechaPago)} para no pagar intereses.</p><button type="button" class="btn sm" data-go="deudas">Ver la tarjeta</button></section>`);
+    if (e.vencido) agregar('alerta', 'Se venció ' + d.nombre, 'Era hasta el ' + fechaCorta(e.fechaPago) + '. Si ya la pagaste, márcala en Pagos.', ir('deudas'), { valor: plata(e.porPagar), ojo: true });
+    else if (faltan <= 5) agregar('tarjeta', 'Paga ' + d.nombre, faltan === 0 ? 'Vence hoy' : 'Vence ' + (faltan === 1 ? 'mañana' : 'en ' + faltan + ' días') + ', el ' + fechaCorta(e.fechaPago), ir('deudas'), { valor: plata(e.porPagar) });
   });
-  if (s.ejemplo) return lista;
-  if (nube.disponible() && !nube.conectada() && !pref.leer('nube-despues')) {
-    lista.push(html`<section class="card nota">${titulo('Que tus datos no se pierdan')}
-      <p class="ayuda-txt">Entra con tu cuenta de Google y todo se guarda solo. Si borras el historial o cambias de celular, lo recuperas con un toque.</p>
-      <div class="btns"><button type="button" class="btn sm" data-go="datos">Activarlo</button><button type="button" class="btn sec sm" onclick=${() => { pref.poner('nube-despues', '1'); pintar(); }}>Ahora no</button></div></section>`);
-  } else if (!nube.conectada() && diasSinRespaldo() >= 7) {
-    lista.push(html`<section class="card nota ahorro">${titulo('Guarda una copia')}
-      <p class="ayuda-txt">${pref.leer('ultimo-respaldo') ? 'Hace ' + plural(diasSinRespaldo(), 'día', 'días') + ' que no guardas una.' : 'Aún no has guardado ninguna.'} Tus datos viven en este dispositivo: si borras el historial del navegador, se van con él.</p>
-      ${botonesRespaldo()}</section>`);
+  cobrosPorConfirmar(s).forEach((c) => agregar('suscripcion', '¿Te cobraron ' + c.c.nombre + '?', (c.fecha < hoy ? 'Tocaba el ' + fechaCorta(c.fecha) : 'Toca hoy') + ' en ' + c.d.nombre, () => hojaConfirmarCobro(c), { valor: plata(c.c.valor) }));
+  agenda(s, hoy).filter((f) => f.id && f.fecha <= sumarDias(hoy, 3)).forEach((f) => agregar('calendario', f.que, mayuscula(fechaHablada(f.fecha, hoy)), ir('fechas'), { valor: f.valor > 0 ? plata(f.valor) : '' }));
+
+  if (!s.ejemplo) {
+    if (nube.disponible() && !nube.conectada() && !pref.leer('nube-despues')) agregar('nube', 'Que tus datos no se pierdan', 'Guárdalos con tu cuenta de Google', ir('datos'), { quitar: 'nube-despues' });
+    else if (!nube.conectada() && diasSinRespaldo() >= 7) agregar('bajar', 'Guarda una copia de tus datos', pref.leer('ultimo-respaldo') ? 'La última fue hace ' + plural(diasSinRespaldo(), 'día', 'días') : 'Todavía no tienes ninguna', ir('datos'));
+    if (instalable() && !pref.leer('instalar-no')) agregar('celular', 'Tenla como app', 'Se abre con su ícono y sin internet', instalar, { quitar: 'instalar-no' });
   }
-  if (instalable() && !pref.leer('instalar-no')) {
-    lista.push(html`<section class="card nota">${titulo('Tenla como app')}<p class="ayuda-txt">Se abre en pantalla completa, con su ícono, y funciona sin internet.</p>
-      <div class="btns"><button type="button" class="btn sm" onclick=${instalar}>Instalar</button><button type="button" class="btn sec sm" onclick=${() => { pref.poner('instalar-no', '1'); pintar(); }}>Ahora no</button></div></section>`);
-  }
-  return lista;
+  return lista.length ? html`<section class="nota pendientes" aria-label="Necesita tu atención">${lista}</section>` : '';
 }
 
-/* ---------- Lo que hiciste y lo que viene ---------- */
-function ultimosGastos(s, mes) {
-  const ultimos = gastosDe(s, mes).slice(0, 3);
-  return html`<section class="card">${titulo('Lo último que gastaste', ultimos.length ? verTodo('gastos') : '')}
-    ${ultimos.length ? html`<div class="lista">${ultimos.map((g) => filaGasto(g, { conDia: true }))}</div>` : html`<p class="ayuda-txt">Todavía no has anotado gastos este mes. Toca «Gasté» y queda aquí.</p>`}</section>`;
+/* ---------- El mes en cuatro números ---------- */
+/** Cada uno lleva a su pantalla. */
+function resumen(s, mes, t) {
+  const casilla = (vista, nombre, valor, nota) => html`<button type="button" class="casilla" data-go=${vista}><span class="casilla-lab">${nombre}${icono('siguiente')}</span><b class=${'num' + (valor.startsWith('−') ? ' neg' : '')} style=${'--letras:' + valor.length}>${valor}</b><span class="casilla-nota">${nota}</span></button>`;
+  const p = s.fijos.length || s.plan ? armarPlan(s) : null;
+  return html`<nav class="casillas" aria-label="Tu mes">
+    ${casilla('pagos', 'Te falta pagar', plata(t.porPagar), t.nPorSeparar ? plural(t.nPorSeparar, 'pago', 'pagos') : t.nSale ? 'Todo listo' : 'Agrega tus pagos')}
+    ${casilla('entradas', 'Te falta recibir', plata(t.porRecibir), t.nPorRecibir ? plural(t.nPorRecibir, 'entrada', 'entradas') : t.nEntra ? 'Ya te llegó todo' : 'Agrega lo que esperas')}
+    ${casilla('gastos', 'Has gastado', plata(t.gastado), comoVanLosTopes(s, mes, t.gastado > 0))}
+    ${casilla('proximo', 'Tu próximo mes', p ? plata(p.libre) : '—', !p ? 'Agrega tus pagos fijos' : p.libre < 0 ? 'No te alcanzaría' : 'Te quedarían libres')}</nav>`;
 }
 
-function loQueViene(s) {
-  const hoy = hoyISO();
-  const proximas = agenda(s, hoy).slice(0, 4);
-  return html`<section class="card">${titulo('Lo que viene', proximas.length ? verTodo('fechas') : '')}
-    ${proximas.length ? html`<div class="lista">${proximas.map((f) => html`<div class="linea sin-ico"><span class="linea-txt"><b>${f.que}</b><span>${f.cuando || fechaHablada(f.fecha, hoy)}</span></span><span class="linea-val">${f.valor > 0 ? plata(f.valor) : ''}</span></div>`)}</div>` : html`<p class="ayuda-txt">No tienes fechas próximas.</p><button type="button" class="link" data-go="fechas">${icono('sumar')}Agregar una fecha</button>`}</section>`;
+/** La luz que más atención necesita y cuántas categorías la tienen. */
+function comoVanLosTopes(s, mes, hayGastos) {
+  const luces = semaforosDe(s, mes);
+  if (!luces.length) return hayGastos ? 'Ponles un tope' : 'Anota el primero';
+  const peores = luces.filter((x) => x.color === luces[0].color);
+  const frases = { rojo: ['se pasó', 'se pasaron'], amarillo: ['va rápido', 'van rápido'], verde: ['va bien', 'van bien'] }[luces[0].color];
+  return [foco(luces[0].color), peores.length === 1 ? peores[0].categoria + ' ' + frases[0] : peores.length + ' ' + frases[1]];
 }
-
-function proximoMes(s) {
-  if (!s.fijos.length && !s.plan) return html`<section class="card">${titulo('Tu próximo mes')}<p class="ayuda-txt">Anota lo que se repite cada mes (tu salario, el arriendo, las suscripciones) y te digo cuánto te va a quedar libre.</p><button type="button" class="btn sec sm" data-go="fijos">Agregar mis fijos</button></section>`;
-  const p = armarPlan(s);
-  return html`<section class="card">${titulo('Tu próximo mes', verTodo('proximo', 'Ver y ajustar'))}
-    <div class="hoy"><div><p>${p.libre < 0 ? 'Te faltarían' : 'Te quedarían libres'}</p><p class=${'hoy-val num' + (p.libre < 0 ? ' neg' : '')}>${plata(Math.abs(p.libre))}</p><p class="hoy-nota">del ${fechaCorta(p.inicio)} al ${fechaCorta(p.fin)}</p></div>${p.libre > 0 ? abanico(p.libre) : ''}</div></section>`;
-}
-
-function tusBolsillos(mes, t) {
-  const bs = bolsillosDe(mes);
-  if (!bs.length) return '';
-  return html`<section class="card">${titulo('Tus bolsillos', plata(t.bolsillos))}
-    <div class="jeans corridos">${bs.map((b) => bolsilloJean(b, { chico: true, atributos: { 'data-go': 'bolsillos' } }))}</div></section>`;
-}
-
-function tusDeudas(s) {
-  if (!s.deudas.length) return '';
-  const activas = s.deudas.map((d) => ({ d, i: infoDeuda(s, d) })).filter((x) => x.i.saldo > 0);
-  return html`<section class="card">${titulo('Lo que debes', activas.length > 1 ? plata(suma(activas, (x) => x.i.saldo)) : '')}
-    ${activas.length ? html`<div class="lista">${activas.map(({ d, i }) => html`<button type="button" class="linea" data-go="deudas"><span class="linea-ico">${icono(d.clase === 'tarjeta' ? 'tarjeta' : d.clase === 'cuotas' ? 'calendario' : 'recibir')}</span>
-      <span class="linea-txt"><b>${d.nombre}</b><span>${i.extracto && i.extracto.porPagar > 0 ? 'Paga ' + plata(i.extracto.porPagar) + ' antes del ' + fechaCorta(i.extracto.fechaPago) : i.proximoPago ? 'Próximo pago: ' + fechaCorta(i.proximoPago) : 'Sin fecha de pago'}</span></span>
-      <span class="linea-val">${plata(i.saldo)}</span></button>`)}</div>` : html`<p class="linea-ok">${icono('listo')}No debes nada</p>`}</section>`;
-}
-
-function tusMetas(s) {
-  if (!s.metas.length) return '';
-  return html`<section class="card">${titulo('Tus metas')}<div class="lista">${s.metas.map((m) => {
-    const i = infoMeta(s, m);
-    return html`<button type="button" class="linea sin-ico meta" data-go="metas"><span class="linea-txt"><b>${m.nombre}</b><span class="num">${plata(i.ahorrado)} de ${plata(m.meta)}</span></span><span class="linea-val num">${Math.floor(i.ahorrado / Math.max(1, m.meta) * 100)}%</span>${barraBilletes(i.ahorrado, m.meta, 'Ahorrado')}</button>`;
-  })}</div></section>`;
-}
-
-const tuBanco = () => html`<section class="card">${titulo('¿Cuadra con tu banco?')}<p class="ayuda-txt">Escribe lo que ves en tu app del banco y te digo qué falta por anotar.</p><button type="button" class="btn sec sm" data-go="cuadrar">Cuadrar</button></section>`;

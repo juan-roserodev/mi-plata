@@ -2,8 +2,8 @@
 import { comoSeUsa, html, paso, titulo, vacio, volverA } from '../dom.js';
 import { estado } from '../estado.js';
 import { icono } from '../iconos.js';
-import { agenda, armarPlan, bolsillosDe, deudaDe, gastosDe, infoDeuda, infoMeta, mesDe, metaDe, totales } from '../modelo.js';
-import { fechaCorta, fechaHablada, hoyISO, plata, plural, suma } from '../util.js';
+import { agenda, armarPlan, bolsillosDe, deudaDe, gastosDe, infoDeuda, infoMeta, mesDe, metaDe, semaforosDe, totales } from '../modelo.js';
+import { fechaCorta, fechaHablada, hoyISO, mayuscula, minuscula, plata, plural, suma } from '../util.js';
 import { hojaFecha, hojaFechasMes, hojaFijo } from '../hojas/mes.js';
 import { instalable, instalada, instalar } from '../instalar.js';
 import * as nube from '../nube.js';
@@ -16,6 +16,7 @@ export function vistaMas() {
   const mes = mesDe(s);
   const debes = suma(s.deudas, (d) => Math.max(0, infoDeuda(s, d).saldo));
   const cerrados = s.meses.filter((m) => m.cerrado).length;
+  const proxima = agenda(s)[0];
   const fila = (vista, ico, nombre, detalle, color = '') => html`<button type="button" class="linea" data-go=${vista}><span class=${'linea-ico ' + color}>${icono(ico)}</span><span class="linea-txt"><b>${nombre}</b><span>${detalle}</span></span>${icono('siguiente', 'chev')}</button>`;
   const grupo = (nombre, filas) => html`<section class="pila"><h2 class="menu-tit">${nombre}</h2><nav class="card menu" aria-label=${nombre}>${filas}</nav></section>`;
   return [
@@ -28,7 +29,7 @@ export function vistaMas() {
     grupo('Organizarte', [
       fila('fijos', 'fijos', 'Pagos fijos', s.fijos.length ? plural(s.fijos.length, 'se carga solo', 'se cargan solos') + ' cada mes' : 'Lo que se repite cada mes'),
       fila('cuadrar', 'cuadrar', 'Cuadrar con el banco', 'Que la app diga lo mismo que tu banco'),
-      fila('fechas', 'calendario', 'Fechas importantes', 'Cortes, pagos y cobros'),
+      fila('fechas', 'calendario', 'Fechas importantes', proxima ? mayuscula(fechaHablada(proxima.fecha)) + ': ' + minuscula(proxima.que) : 'Cortes, pagos y cobros'),
       fila('historial', 'historial', 'Historial', cerrados ? plural(cerrados, 'mes guardado', 'meses guardados') : 'Aquí quedan tus meses anteriores'),
     ]),
     grupo('La app', [
@@ -86,7 +87,7 @@ function mesCerrado(m) {
   const gastos = gastosDe(estado, m);
   return html`<section class="card"><div class="card-head"><h2>${m.nombre}</h2><p class="sub">${fechaCorta(m.inicio)} – ${fechaCorta(m.fin)}</p></div>
     <dl class="recibo"><div><dt>Te entró</dt><dd>${plata(c.recibido)}</dd></div><div><dt>Pagaste</dt><dd>${plata(c.pagado)}</dd></div><div><dt>Gastaste de tu libre</dt><dd>${plata(c.gastado)}</dd></div><div class="total"><dt>Te quedó disponible</dt><dd>${plata(c.cuentaReal != null ? c.cuentaReal : c.cuenta)}</dd></div></dl>
-    ${gastos.length ? filasPorCategoria(gastos) : ''}
+    ${gastos.length ? filasPorCategoria(gastos, semaforosDe(estado, m, hoyISO(), c.topes || {})) : ''}
     <details class="plegable" data-plegable=${'h:' + m.id}><summary>Ver el detalle${icono('siguiente')}</summary><div class="pila">
       ${items('entra').length ? html`<div><h3>Entradas</h3>${items('entra').map(linea)}</div>` : ''}${items('sale').length ? html`<div><h3>Pagos</h3>${items('sale').map(linea)}</div>` : ''}
       ${gastos.length ? html`<div><h3>Gastos</h3>${gastos.map((g) => html`<div class="linea sin-ico"><span class="linea-txt"><b>${g.nota || g.categoria}</b><span>${fechaCorta(g.fecha)} · ${g.categoria}</span></span><span class="linea-val">${plata(g.valor)}</span></div>`)}</div>` : ''}</div></details></section>`;
@@ -128,11 +129,13 @@ const CASOS = [
   ['¿Qué es disponible y qué es libre?', [
     paso`${'Disponible'} es lo que tienes hoy en la cuenta, sin contar bolsillos. Debe ser igual a lo que dice tu banco.`,
     paso`${'Libre para gastar'} es lo que te queda cuando te llegue todo lo que esperas y pagues todo lo que falta.`,
+    paso`Los billetes que asoman de la billetera son tu ${'libre'}: gastas y salen, te llega plata y entran.`,
     paso`Toca cualquiera de los dos números, arriba, y te muestro la cuenta completa.`]],
   ['Me llegó plata', [paso`Toca ${'Anotar'} y luego ${'Me llegó plata'}.`, paso`Escoge qué fue y escribe cuánto. Si la metiste a un bolsillo, escógelo ahí mismo.`]],
   ['Pagué algo de mi lista', [paso`En ${'Pagos'} toca ${'Pagué'}. Si pagaste solo una parte, escribe esa parte.`, paso`Si la plata estaba en un bolsillo, sale de ahí primero.`]],
   ['Compré con la tarjeta de crédito', [paso`Toca ${'Anotar'} y luego ${'Compré con la tarjeta de crédito'}.`, paso`Suma a lo que debes y no toca tu disponible. En ${'Deudas'} ves cuánto es el extracto y qué queda para el siguiente.`, paso`Si alguien te va a devolver una parte, prende ${'Alguien me lo devuelve'}.`]],
   ['Guardé plata en un bolsillo', [paso`Si es para un pago de tu lista, toca ${'Bolsillo'} en ese pago.`, paso`Si es para otra cosa, ve a ${'Bolsillos'} y toca ${'Bolsillo nuevo'}.`]],
+  ['Quiero gastar menos en algo', [paso`En ${'Gastos'} toca la categoría y luego ${'Ponerle un tope'}: lo máximo que quieres gastar en eso al mes.`, paso`Su semáforo te dice cómo vas: ${'verde'}, vas bien; ${'amarillo'}, vas rápido; ${'rojo'}, te pasaste. También te avisa cuando estás anotando un gasto.`]],
   ['Saqué plata de un bolsillo para otra cosa', [paso`En ${'Bolsillos'} toca ${'Sacar'} y escoge ${'La gasté en otra cosa'}.`, paso`Sale de tu libre y el bolsillo te muestra cuánto le falta para completarse.`]],
   ['Un pago es «tanto menos esto y esto»', [paso`Toca el nombre del pago y luego ${'Descontarle algo'}.`, paso`Escribe cada descuento con su valor: la app hace la resta y te deja ver de dónde sale.`]],
   ['Quiero saber cómo queda mi próximo mes', [paso`Ve a ${'Próximo mes'}. Ya trae tus fijos, lo pendiente y lo que debes.`, paso`Cambia valores, quita o agrega cosas: no toca el mes que llevas.`, paso`Cuando te llegue el pago, toca ${'Empezar el mes nuevo'}.`]],

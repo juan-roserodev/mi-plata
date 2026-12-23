@@ -1,38 +1,45 @@
-/* Mi plata — Gastos: en qué se va la plata, venga de donde venga. Cada gasto es un billete. */
+/* Mi plata — Gastos: en qué se va la plata, venga de donde venga. Cada gasto es un billete y cada
+   categoría con tope tiene su semáforo. */
+import { pasoHoja } from '../avisos.js';
 import { billeteGasto, filaDeBilletes } from '../billetes.js';
 import { comoSeUsa, html, paso, titulo, vacio } from '../dom.js';
 import { estado } from '../estado.js';
-import { gastosDe, mesDe, totales } from '../modelo.js';
-import { fechaCorta, fechaHablada, hoyISO, mayuscula, plata, plural, suma } from '../util.js';
+import { gastosDe, mesDe, semaforoDelMes, semaforosDe, totales } from '../modelo.js';
+import { COMO_VAS, fraseTope, leyenda, pista, semaforito } from '../semaforos.js';
+import { fechaHablada, hoyISO, mayuscula, plata, suma } from '../util.js';
 import { hojaEditarGasto } from '../hojas/anotar.js';
+import { hojaElegirTope, hojaTope, luzDelMes } from '../hojas/topes.js';
 
-const filtro = { origen: 'todos', categoria: '' };
+let origen = 'todos';
 const ORIGENES = [['todos', 'Todos'], ['libre', 'Disponible'], ['tarjeta', 'Tarjeta'], ['bolsillo', 'Bolsillos']];
-const repintar = () => document.dispatchEvent(new CustomEvent('pintar'));
 
 export function vistaGastos() {
   const mes = mesDe(estado);
   const t = totales(mes);
+  const { color } = semaforoDelMes(mes);
+  const luces = semaforosDe(estado);
   const todos = gastosDe(estado, mes);
   const hay = (o) => todos.some((g) => g.clase === o);
-  if (filtro.origen !== 'todos' && !hay(filtro.origen)) filtro.origen = 'todos';
-  const deOrigen = todos.filter((g) => filtro.origen === 'todos' || g.clase === filtro.origen);
-  if (filtro.categoria && !deOrigen.some((g) => g.categoria === filtro.categoria)) filtro.categoria = '';
-  const visibles = deOrigen.filter((g) => !filtro.categoria || g.categoria === filtro.categoria);
+  if (origen !== 'todos' && !hay(origen)) origen = 'todos';
+  const visibles = todos.filter((g) => origen === 'todos' || g.clase === origen);
+  const aparte = suma(todos.filter((g) => g.clase !== 'libre'), (g) => g.valor);
+  const escoger = (o) => { origen = o; document.dispatchEvent(new CustomEvent('pintar')); };
   return [
-    html`<section class="card"><div><p class="ceja">Has gastado</p><p class="grande num">${plata(t.gastado)}</p>
-      <p class="ceja">${t.libreMes > 0 ? 'de los ' + plata(t.libreMes) + ' que tenías libres este mes' : 'de tu disponible este mes'}</p></div>
-      ${t.libre > 0 ? html`<p class="ayuda-txt">Lo que te queda alcanza para unos <b>${plata(t.porDia)}</b> al día hasta el ${fechaCorta(mes.fin)}.</p>` : ''}</section>`,
-    todos.length ? html`<section class="card">${titulo('En qué se fue', hay('tarjeta') || hay('bolsillo') ? plata(suma(deOrigen, (g) => g.valor)) : '')}
-      ${hay('tarjeta') || hay('bolsillo') ? html`<div class="chips corrida" role="group" aria-label="Filtrar por origen">${ORIGENES.filter(([o]) => o === 'todos' || hay(o)).map(([o, n]) => html`<button type="button" class="chip" aria-pressed=${String(filtro.origen === o)} onclick=${() => { filtro.origen = o; repintar(); }}><span>${n}</span></button>`)}</div>` : ''}
-      ${filasPorCategoria(deOrigen, (c) => { filtro.categoria = filtro.categoria === c ? '' : c; repintar(); }, filtro.categoria)}
-      <p class="ayuda-txt">Cada billete es un gasto. ${losChiquitos(deOrigen)}</p></section>` : '',
-    html`<section class="card">${filtro.categoria ? titulo(filtro.categoria, html`<button type="button" class="link" onclick=${() => { filtro.categoria = ''; repintar(); }}>Ver todos</button>`) : ''}
+    html`<section class="con-luz"><div><p class="ceja">Has gastado</p><p class="grande num">${plata(t.gastado)}</p>
+      <p class="ceja">${t.libreMes > 0 ? [html`<b>${COMO_VAS[color]}.</b>`, ' Tenías ' + plata(t.libreMes) + ' libres.'] : 'de tu disponible este mes'}</p></div>
+      ${t.entra || t.gastado ? luzDelMes(color) : ''}</section>`,
+    luces.length ? '' : html`<section class="card nota">${titulo('Ponle un tope a lo que más gastas')}${leyenda()}<button type="button" class="btn sm" onclick=${hojaElegirTope}>Poner un tope</button></section>`,
+    todos.length || luces.length ? html`<section class="card">${titulo('En qué se fue', luces.length ? html`<button type="button" class="link" onclick=${hojaElegirTope}>Poner otro tope</button>` : '')}
+      ${filasPorCategoria(todos, luces, hojaCategoria)}
+      <p class="ayuda-txt">${aparte > 0 ? ['También cuenta ', html`<b>${plata(aparte)}</b>`, ' de la tarjeta y los bolsillos, que no tocan tu libre. '] : ''}${losChiquitos(todos)}</p></section>` : '',
+    html`<section class="card">${todos.length && luces.length + todos.length > 3 ? titulo('Uno por uno') : ''}
+      ${hay('tarjeta') || hay('bolsillo') ? html`<div class="chips corrida" role="group" aria-label="Con qué pagaste">${ORIGENES.filter(([o]) => o === 'todos' || hay(o)).map(([o, n]) => html`<button type="button" class="chip" aria-pressed=${String(origen === o)} onclick=${() => escoger(o)}><span>${n}</span></button>`)}</div>` : ''}
       ${visibles.length ? html`<div class="dias">${porDias(visibles)}</div>` : vacio('Todavía no has anotado gastos este mes. Toca «Gasté» y queda aquí.')}</section>`,
     comoSeUsa([
       paso`Toca ${'Gasté'}: escribe cuánto, toca en qué fue y listo.`,
-      paso`El color es el del billete más grande que cabe en ese gasto: azul y café son los chiquitos; morado y verde, los grandes.`,
-      paso`En ${'¿Con qué pagaste?'} escoge si salió de tu disponible, de un bolsillo o de la tarjeta de crédito.`,
+      paso`Toca una categoría para ver sus gastos y ponerle un ${'tope'}: lo máximo que quieres gastar en eso al mes.`,
+      paso`El semáforo te dice cómo vas. ${'Verde'}: vas bien. ${'Amarillo'}: a este paso no te alcanza para todo el mes. ${'Rojo'}: te pasaste.`,
+      paso`Cada gasto es un billete y su color dice el tamaño: azul y café son los chiquitos; morado y verde, los grandes.`,
       paso`Lo que compras con la tarjeta no baja tu libre de hoy: suma a tu deuda y lo pagas después.`,
       paso`Si alguien te va a devolver esa plata, prende ${'Alguien me lo devuelve'} y queda en Entradas.`,
       paso`Los pagos de tu lista (arriendo, celular…) no van aquí: márcalos en ${'Pagos'}.`,
@@ -43,17 +50,34 @@ export function vistaGastos() {
 /** Los gastos hormiga: de menos de 10.000, los azules y los cafés. */
 function losChiquitos(gastos) {
   const chicos = gastos.filter((g) => g.valor < 10000);
-  if (chicos.length < 3) return 'Toca una categoría para ver solo esos.';
-  return ['Los ' + chicos.length + ' chiquitos, azules y cafés, ya suman ', html`<b>${plata(suma(chicos, (g) => g.valor))}</b>`, '.'];
+  return chicos.length < 3 ? '' : ['Los ' + chicos.length + ' gastos chiquitos, azules y cafés, ya suman ', html`<b>${plata(suma(chicos, (g) => g.valor))}</b>`, '.'];
 }
 
-/** Una fila por categoría con sus gastos en billetes. Con alTocar, sirve de filtro. */
-export function filasPorCategoria(gastos, alTocar, elegida) {
-  const cats = [...new Set(gastos.map((g) => g.categoria))].map((c) => { const suyos = gastos.filter((g) => g.categoria === c).sort((a, b) => b.valor - a.valor); return { c, suyos, total: suma(suyos, (g) => g.valor) }; }).sort((a, b) => b.total - a.total);
-  return html`<div class="cat-filas">${cats.map(({ c, suyos, total }) => {
-    const dentro = [html`<span class="cat-lab">${c}</span>`, filaDeBilletes(suyos), html`<span class="num">${plata(total)}</span>`];
-    return alTocar ? html`<button type="button" class="cat-fila" aria-pressed=${String(elegida === c)} aria-label=${c + ': ' + plata(total) + ' en ' + plural(suyos.length, 'gasto', 'gastos')} onclick=${() => alTocar(c)}>${dentro}</button>` : html`<div class="cat-fila">${dentro}</div>`;
+/** Una fila por categoría: su semáforo, sus gastos en billetes y cuánto va. Con alTocar, abre el detalle.
+    luces: los semáforos de semaforosDe(); una categoría sin tope sale con el semáforo apagado. */
+export function filasPorCategoria(gastos, luces, alTocar) {
+  const filas = [...new Set([...gastos, ...luces].map((x) => x.categoria))].map((c) => {
+    const suyos = gastos.filter((g) => g.categoria === c).sort((a, b) => b.valor - a.valor);
+    return { c, suyos, total: suma(suyos, (g) => g.valor), luz: luces.find((x) => x.categoria === c) };
+  }).sort((a, b) => b.total - a.total || (b.luz ? b.luz.tope : 0) - (a.luz ? a.luz.tope : 0));
+  return html`<div class=${'cat-filas' + (luces.length ? '' : ' sin-luces')}>${filas.map(({ c, suyos, total, luz }) => {
+    const dentro = [luces.length ? semaforito(luz ? luz.color : 'apagado') : '', html`<span class="cat-lab">${c}</span>`, filaDeBilletes(suyos), html`<span class="cat-val num">${plata(total)}</span>`,
+      ...(luces.length ? [html`<span class="cat-nota">${luz ? fraseTope(luz) : 'Sin tope'}</span>`, luz ? html`<span class="cat-tope num">de ${plata(luz.tope)}</span>` : ''] : [])];
+    return alTocar ? html`<button type="button" class="cat-fila" data-categoria=${c} onclick=${() => alTocar(c)}>${dentro}</button>` : html`<div class="cat-fila">${dentro}</div>`;
   })}</div>`;
+}
+
+/** Tocar una categoría: cómo va, su tope y sus gastos. */
+function hojaCategoria(c) {
+  const mes = mesDe(estado);
+  const gastos = gastosDe(estado, mes).filter((g) => g.categoria === c);
+  const x = semaforosDe(estado, mes).find((y) => y.categoria === c);
+  const total = suma(gastos, (g) => g.valor);
+  pasoHoja(c, html`<div class="pila">
+    <div class="con-luz"><div><p class="ceja">Has gastado</p><p class="medio num">${plata(total)}</p><p class="ceja">${x ? 'de un tope de ' + plata(x.tope) : 'No tiene tope'}</p></div>${semaforito(x ? x.color : 'apagado', 'grande')}</div>
+    ${x ? pista(x, 'del tope') : ''}
+    <button type="button" class=${'btn' + (x ? ' sec' : '')} onclick=${() => hojaTope(c)}>${x ? 'Cambiar el tope' : 'Ponerle un tope'}</button>
+    ${gastos.length ? html`<div class="lista">${gastos.map((g) => filaGasto(g, { conDia: true }))}</div>` : vacio('Este mes no has gastado en esto.')}</div>`);
 }
 
 /** Un gasto en una lista. Con conDia, dice cuándo fue. */

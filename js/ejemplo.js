@@ -49,5 +49,6 @@ export function estadoEjemplo() {
     }],
     metas: [{ id: 'e-m1', nombre: 'Fondo de emergencia', meta: 3000000, ahorradoInicial: 900000, porRecibir: 0, movs: [] }],
     fechas: [{ id: 'f1', fecha: sumarDias(hoy, 12), que: 'Matrícula del curso', valor: 120000 }],
+    topes: { Comida: 170000, Domicilios: 40000, Salidas: 120000, Mecato: 40000, Ropa: 200000 },
   };
 }

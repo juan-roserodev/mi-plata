@@ -80,7 +80,7 @@ export function vistaBolsillos() {
     segmento('bolsillos'),
     html`<section class="card"><div><p class="ceja">En tus bolsillos hay</p><p class="grande num">${plata(t.bolsillos)}</p>
       <p class="ceja">${bs.length ? 'Ya tienen dueño: no cuentan en tu libre.' : 'Todavía no tienes plata guardada.'}</p></div>
-      ${bs.length ? html`<div class="jeans">${bs.map((b) => bolsilloJean(b, { atributos: { click: () => hojaBolsillo(b.nombre) } }))}</div>` : html`<p class="ayuda-txt">Guarda la plata de una cuenta para que no se te vaya: en Pagos toca «Bolsillo». Para otra cosa, abre uno nuevo.</p>`}
+      ${bs.length ? html`<div class="jeans">${bs.map((b) => bolsilloJean(b, () => hojaBolsillo(b.nombre)))}</div>` : html`<p class="ayuda-txt">Guarda la plata de una cuenta para que no se te vaya: en Pagos toca «Bolsillo». Para otra cosa, abre uno nuevo.</p>`}
       ${bs.length ? html`<div class="btns"><button type="button" class="btn" onclick=${() => hojaMeter()}>Meter plata</button>${t.bolsillos > 0 ? html`<button type="button" class="btn sec" onclick=${() => hojaSacar()}>Sacar plata</button>` : ''}</div>` : ''}
       <button type="button" class="link" onclick=${() => hojaNuevoBolsillo()}>${icono('sumar')}Bolsillo nuevo</button></section>`,
     bs.length ? html`<section class="card">${titulo('Así debe verse tu banco')}

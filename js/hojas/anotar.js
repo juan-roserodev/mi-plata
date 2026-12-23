@@ -4,8 +4,9 @@ import { CATEGORIAS } from '../categorias.js';
 import { $$, alEnter, campo, entradaPlata, entradaTexto, html, poner, valorDe } from '../dom.js';
 import { estado } from '../estado.js';
 import { icono } from '../iconos.js';
-import { bolsillosDe, cuandoSePaga, deudaDe, gastosDe, infoDeuda, mesDe, pendiente, porRecibirDe, restoDe, tarjetasDe, totales } from '../modelo.js';
+import { bolsillosDe, cuandoSePaga, deudaDe, gastosDe, infoDeuda, mesDe, pendiente, porRecibirDe, restoDe, semaforo, semaforosDe, tarjetasDe, totales } from '../modelo.js';
 import { borrarGasto, editarGasto, gastar } from '../movimientos.js';
+import { fraseTopeEn, semaforito } from '../semaforos.js';
 import { fechaCorta, fechaHablada, fraseLibre, hoyISO, nuevoId, plata, plural, texto } from '../util.js';
 import { campoFecha, hacer, montoGrande, pieHoja, radios } from './comunes.js';
 import { hojaDeuda } from './deudas.js';
@@ -54,7 +55,7 @@ export function hojaMoviBolsillo() {
 
 /* ---------- Gasto ---------- */
 /** Cuadrícula de categorías con sus motivos. Devuelve { nodo, categoria(), nota() }. */
-function camposCategoria(categoria, notaInicial = '') {
+function camposCategoria(categoria, notaInicial = '', alCambiar) {
   const nota = entradaTexto({ maxlength: 60, value: notaInicial, placeholder: 'Ej. almuerzo', enterkeyhint: 'done' });
   const motivos = html`<div class="chips"></div>`;
   const elegida = () => (caja.querySelector('input:checked') || {}).value;
@@ -68,7 +69,7 @@ function camposCategoria(categoria, notaInicial = '') {
     }}><span>${m}</span></button>`));
     motivos.hidden = !c || !c.motivos.length;
   };
-  const caja = html`<fieldset onchange=${verMotivos}><legend class="legend">¿En qué?</legend><div class="cats">${CATEGORIAS.map((c) => html`
+  const caja = html`<fieldset onchange=${() => { verMotivos(); if (alCambiar) alCambiar(); }}><legend class="legend">¿En qué?</legend><div class="cats">${CATEGORIAS.map((c) => html`
     <label class="cat"><input type="radio" name="categoria" value=${c.nombre} checked=${c.nombre === categoria}><span>${icono(c.icono)}${c.nombre}</span></label>`)}</div></fieldset>`;
   verMotivos();
   return { nodo: html`<div class="pila">${caja}${motivos}</div>`, campoNota: campo('¿Qué fue? (opcional)', nota), categoria: elegida, nota: () => texto(nota.value), input: nota };
@@ -86,12 +87,24 @@ function conQuePague(con, alCambiar) {
   return { nodo, valor: () => nodo.querySelector('input:checked').value };
 }
 
+/** Cómo queda el tope de esa categoría con este gasto, antes de anotarlo. */
+function verTope(caja, categoria, valor) {
+  const x = semaforosDe(estado).find((y) => y.categoria === categoria);
+  caja.hidden = !x;
+  if (!x) return;
+  const y = { ...x, ...semaforo(x.gastado + valor, x.tope, mesDe(estado)) };
+  const frase = x.queda >= 0 && y.queda < 0 ? 'Con este gasto te pasas ' + plata(-y.queda) + ' en ' + categoria + '.' : valor > 0 ? fraseTopeEn(y).replace('te quedan', 'te quedarían') : fraseTopeEn(y);
+  poner(caja, semaforito(y.color), html`<p>${frase}</p>`);
+}
+
 /** Anotar un gasto. con: 'libre', 'b:bolsillo' o 'd:tarjeta'. */
 export function hojaGasto({ con = 'libre', paso = false } = {}) {
   const s = estado;
   const esTarjeta = con.startsWith('d:');
   const monto = montoGrande(null, { 'aria-label': '¿Cuánto fue?' });
-  const cat = camposCategoria('');
+  const tope = html`<div class="con-tope" role="status" hidden></div>`;
+  const cat = camposCategoria('', '', () => verTope(tope, cat.categoria(), valorDe(monto)));
+  monto.addEventListener('input', () => verTope(tope, cat.categoria(), valorDe(monto)));
   const fecha = campoFecha();
   const detalle = html`<div class="pila" hidden></div>`;
   let prestado = null;
@@ -136,7 +149,8 @@ export function hojaGasto({ con = 'libre', paso = false } = {}) {
     if (devuelve.checked && valorDe(cuanto) > valor) return 'No te pueden devolver más de lo que fue.';
     const datos = { valor, categoria: cat.categoria(), nota: cat.nota(), fecha: f, con: fuente.valor(), prestado: esPrestado, devuelve: devuelve.checked ? { quien: texto(quien.value, 25), valor: valorDe(cuanto) || valor } : null };
     hacer((e) => gastar(e, datos), (tt) => {
-      const extra = datos.devuelve ? ' ' + datos.devuelve.quien + ' te debe ' + plata(datos.devuelve.valor) + '.' : '';
+      const luz = semaforosDe(estado).find((x) => x.categoria === datos.categoria);
+      const extra = (luz ? ' ' + fraseTopeEn(luz) : '') + (datos.devuelve ? ' ' + datos.devuelve.quien + ' te debe ' + plata(datos.devuelve.valor) + '.' : '');
       const tit = (d ? 'Compra anotada: ' : 'Anotado: ') + datos.categoria + ' ' + plata(valor);
       if (d) return [tit, 'Ahora debes ' + plata(infoDeuda(estado, deudaDe(estado, d.id)).saldo) + ' en ' + d.nombre + '.' + extra];
       if (b && esPrestado) return [tit, 'Repón ' + plata(valor) + ' en el bolsillo ' + b.nombre + '. ' + fraseLibre(tt.libre) + extra];
@@ -145,6 +159,7 @@ export function hojaGasto({ con = 'libre', paso = false } = {}) {
     });
     return undefined;
   });
+  pie.nodo.prepend(tope); // junto al botón, para que se vea siempre
   alEnter(cat.input, pie.aceptar);
 
   const contenido = html`<div class="pila">
@@ -177,7 +192,7 @@ export function hojaEditarGasto(id) {
     hacer((s) => editarGasto(s, g, c), (t) => ['Guardado: ' + c.categoria + ' ' + plata(deBolsillo ? g.valor : valor), fraseLibre(t.libre)]);
     return undefined;
   }, html`<button type="button" class="btn peligro" onclick=${() => hacer((s) => borrarGasto(s, g), (t) => ['Borraste ' + g.categoria + ' ' + plata(g.valor), deBolsillo ? 'La plata volvió al bolsillo ' + g.bolsillo + '.' : fraseLibre(t.libre)])}>Borrar</button>`);
-  abrirHoja(g.clase === 'tarjeta' ? 'Editar compra' : 'Editar gasto', html`<div class="pila">
+  pasoHoja(g.clase === 'tarjeta' ? 'Editar compra' : 'Editar gasto', html`<div class="pila">
     <p class="ayuda-txt">${fechaHablada(g.fecha)}. ${origen}</p>
     ${deBolsillo ? html`<p class="medio num">${plata(g.valor)}</p>` : campo('¿Cuánto?', monto)}
     ${cat.nodo}<div class="dos ancha">${cat.campoNota}${fecha.nodo}</div>${pie.nodo}</div>`);

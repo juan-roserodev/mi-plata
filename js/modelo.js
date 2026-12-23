@@ -98,8 +98,12 @@ export function normalizar(s) {
   });
   s.fechas = lista(s.fechas).filter((f) => f && f.id && isoValido(f.fecha));
   s.plan = s.plan && typeof s.plan === 'object' ? planLimpio(s.plan) : null;
+  s.topes = topesLimpios(s.topes);
   return s;
 }
+
+/** Los topes por categoría: { Comida: 200000 }. */
+const topesLimpios = (t) => Object.fromEntries(Object.entries(t && typeof t === 'object' && !Array.isArray(t) ? t : {}).map(([c, v]) => [c, entero(v)]).filter(([, v]) => v > 0));
 
 /** Forma del plan del próximo mes: solo guarda lo que tú cambias. */
 export function planLimpio(p = {}) {
@@ -348,6 +352,37 @@ export function porCategoria(gastos) {
   const tot = {};
   gastos.forEach((g) => { tot[g.categoria] = (tot[g.categoria] || 0) + g.valor; });
   return tot;
+}
+
+/* =========================================================
+   Semáforos
+   ========================================================= */
+/** Cómo vas con un tope. Rojo: te pasaste. Amarillo: a este paso no te alcanza para todo el mes, porque
+    te queda menos de tres cuartos de lo que deberías tener a estas alturas. Verde: vas bien. */
+export function semaforo(gastado, tope, mes, hoy = hoyISO()) {
+  const dias = diasEntre(mes.inicio, mes.fin) + 1;
+  const faltan = entre(diasEntre(hoy, mes.fin) + 1, 0, dias);
+  const queda = tope - gastado;
+  const color = queda < 0 || !(tope > 0) ? 'rojo' : queda / tope < 0.75 * faltan / dias ? 'amarillo' : 'verde';
+  return { color, tope, gastado, queda, dias, faltan };
+}
+/** El semáforo de todo tu libre: lo que has gastado de lo que tenías para el mes. */
+export function semaforoDelMes(mes, hoy = hoyISO()) {
+  const t = totales(mes, hoy);
+  return semaforo(t.gastado, t.libreMes, mes, hoy);
+}
+/** Uno por cada categoría con tope, primero los que necesitan atención. Cuenta todo lo gastado en ella: de tu
+    disponible, de bolsillos y con la tarjeta. */
+export function semaforosDe(s, mes = mesDe(s), hoy = hoyISO(), topes = s.topes) {
+  const gastado = porCategoria(gastosDe(s, mes));
+  const gravedad = { rojo: 0, amarillo: 1, verde: 2 };
+  return Object.entries(topes).map(([categoria, tope]) => ({ categoria, ...semaforo(gastado[categoria] || 0, tope, mes, hoy) }))
+    .sort((a, b) => gravedad[a.color] - gravedad[b.color] || b.gastado / b.tope - a.gastado / a.tope);
+}
+/** Lo que gastaste en esa categoría el último mes que cerraste, o null si no hay. */
+export function gastadoAntes(s, categoria) {
+  const cerrados = s.meses.filter((m) => m.cerrado && m.cierre && m.cierre.porCategoria).sort((a, b) => b.inicio.localeCompare(a.inicio));
+  return cerrados.length ? entero(cerrados[0].cierre.porCategoria[categoria]) : null;
 }
 
 /* =========================================================
