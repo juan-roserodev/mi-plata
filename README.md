@@ -1,8 +1,12 @@
 # Mi plata
 
+[![Pruebas](https://github.com/juan-roserodev/mi-plata/actions/workflows/pruebas.yml/badge.svg)](https://github.com/juan-roserodev/mi-plata/actions/workflows/pruebas.yml)
+
 App web para organizar la plata del mes: lo que entra, lo que pagas, lo que gastas, tus bolsillos, tus deudas y tus metas de ahorro. Se instala en el celular como una app (PWA) y funciona sin internet.
 
 **Úsala aquí:** https://juan-roserodev.github.io/mi-plata/ (hay un ejemplo con datos inventados para mirarla sin llenar nada)
+
+![Cuatro pantallas de Mi plata: Inicio, Gastos, Bolsillos y Tarjeta](docs/pantallas.png)
 
 ## Qué hace
 
@@ -63,6 +67,8 @@ Las pruebas necesitan Node 20 o más reciente y no instalan nada:
 ```bash
 npm test
 ```
+
+GitHub Actions las corre en cada cambio.
 
 ## Publicar una versión nueva
 
